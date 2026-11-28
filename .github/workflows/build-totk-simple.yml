@@ -42,24 +42,30 @@ jobs:
         with:
           vcpkgDirectory: ${{ github.workspace }}/vcpkg
           vcpkgGitCommitId: 'd8b7c8a7b8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3'
-          vcpkgArguments: >
-            eigen3
-            fmt
-            spdlog
-            zydis
-            capstone
-            dxc
-            spirv-tools
-            spirv-cross
-            vulkan-headers
-            vulkan-loader
-            lz4
-            zstd
-            openssl
-            sqlite3
-            ffmpeg
-            libyuv
+          runVcpkgInstall: false
+
+      - name: Install vcpkg dependencies
+        run: |
+          cd ${{ github.workspace }}/vcpkg
+          ./vcpkg install \
+            eigen3 \
+            fmt \
+            spdlog \
+            zydis \
+            capstone \
+            dxc \
+            spirv-tools \
+            spirv-cross \
+            vulkan-headers \
+            vulkan-loader \
+            lz4 \
+            zstd \
+            openssl \
+            sqlite3 \
+            ffmpeg \
+            libyuv \
             :x64-windows-static-md
+        shell: pwsh
 
       - name: Configure CMake (UWP x64)
         run: |
