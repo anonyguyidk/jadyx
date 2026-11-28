@@ -298,17 +298,6 @@ private:
         return frequency;
     }()};
 
-    u8* stack_copy{};
-    std::vector<ThreadEntry*> threads;
-    u64 seen_generation{~u64{}};
-
-    std::chrono::steady_clock::time_point window_start;
-    u64 window_ticks{};
-    u64 sampler_cpu_start{};
-    u64 suspended_ns{};
-    u64 max_suspended_ns{};
-    u64 suspensions{};
-    u64 dropped_samples{};
     struct StackRecord {
         u32 thread;
         bool waiting;
@@ -821,23 +810,6 @@ private:
         QueryPerformanceFrequency(&frequency);
         return frequency;
     }()};
-
-    u8* stack_copy{};
-    std::vector<ThreadEntry*> threads;
-    u64 seen_generation{~u64{}};
-
-    std::chrono::steady_clock::time_point window_start;
-    u64 window_ticks{};
-    u64 sampler_cpu_start{};
-    u64 suspended_ns{};
-    u64 max_suspended_ns{};
-    u64 suspensions{};
-    u64 dropped_samples{};
-    std::unordered_map<u64, size_t> stack_index;
-    std::vector<DWORD64> frame_pool;
-    std::map<std::tuple<u32, u64, u64>, u64> thunk_samples; // thread, top two stack words
-    std::map<u64, u64> thunk_rips; // offset into the thunks: samples
-    std::unordered_map<DWORD64, std::string> module_names;
 };
 std::mutex sampler_mutex;
 std::unique_ptr<Sampler> sampler;
