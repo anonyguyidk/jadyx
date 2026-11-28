@@ -35,7 +35,7 @@ constexpr bool NumericEditor(EditorPurpose purpose) {
 }
 
 struct SystemPage {
-    enum Row : std::size_t { UserName, InterfaceLanguage, GameLanguage, Region, ClockFormat, GameDate, DateYear, DateMonth, DateDay, SurroundSound, AdultMods, PerformanceStats, PulseSessions, PlayTime, OfflineMode, MiiEditor, ClearCache, Updates, RowCount };
+    enum Row : std::size_t { UserName, InterfaceLanguage, GameLanguage, Region, ClockFormat, GameDate, DateYear, DateMonth, DateDay, SurroundSound, AdultMods, PerformanceStats, PulseSessions, PlayTime, OfflineMode, ExternalContentDirs, MiiEditor, ClearCache, Updates, RowCount };
 
     bool updates_open{};
     /// Performance statistics' own rows (StatsRows), opened from its row.
@@ -187,6 +187,13 @@ inline SystemPageEffect HandleSystemInput(SystemPage& page, SystemInput input) {
         return input == SystemInput::Confirm ? SystemPageEffect::OpenUpdates : SystemPageEffect::None;
     case Row::ClearCache:
         return input == SystemInput::Confirm ? SystemPageEffect::ClearCache : SystemPageEffect::None;
+    case Row::ExternalContentDirs:
+        if (input == SystemInput::Confirm) {
+            // TODO: Open folder picker (Windows.Storage.Pickers.FolderPicker)
+            // For now, just return Changed to indicate the UI was interacted with
+            return SystemPageEffect::Changed;
+        }
+        return SystemPageEffect::None;
     case Row::MiiEditor:
         return input == SystemInput::Confirm ? SystemPageEffect::OpenMiiEditor : SystemPageEffect::None;
     case Row::RowCount:
@@ -270,6 +277,7 @@ inline I18n::Text SystemRowTitle(SystemPage::Row row) {
     case SystemPage::PulseSessions:     return Text::PulseSessions;
     case SystemPage::PlayTime:          return Text::PlayTimeTracking;
     case SystemPage::OfflineMode:       return Text::OfflineMode;
+    case SystemPage::ExternalContentDirs: return Text::ExternalContentDirs;
     case SystemPage::MiiEditor:         return Text::MiiEditor;
     default:                            return Text::ClearLibraryCache;
     }
@@ -294,6 +302,7 @@ inline I18n::Text SystemRowHint(SystemPage::Row row) {
     case SystemPage::PulseSessions:     return Text::PulseSessionsHint;
     case SystemPage::PlayTime:          return Text::PlayTimeTrackingHint;
     case SystemPage::OfflineMode:       return Text::OfflineModeHint;
+    case SystemPage::ExternalContentDirs: return Text::ExternalContentDirsHint;
     case SystemPage::MiiEditor:         return Text::MiiEditorHint;
     default:                            return Text::ClearLibraryCacheHint;
     }
@@ -344,6 +353,11 @@ inline std::wstring SystemRowValue(const SystemPage& page, SystemPage::Row row) 
         return std::wstring{I18n::Tr(settings.track_play_time ? Text::Yes : Text::No)};
     case SystemPage::OfflineMode:
         return std::wstring{I18n::Tr(settings.offline_mode ? Text::Yes : Text::No)};
+    case SystemPage::ExternalContentDirs:
+        if (settings.external_content_dirs.empty()) {
+            return std::wstring{I18n::Tr(I18n::Text::ExternalContentDirsNone)};
+        }
+        return std::wstring{I18n::Format(I18n::Text::ExternalContentDirsCount, {std::to_wstring(settings.external_content_dirs.size())})};
     default:
         return {};
     }

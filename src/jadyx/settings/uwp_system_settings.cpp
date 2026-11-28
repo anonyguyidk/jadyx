@@ -32,6 +32,7 @@ constexpr auto MemoryEditWarnedKey = L"system_memory_edit_warned";
 constexpr auto Clock24hKey = L"system_clock_24h";
 constexpr auto SurroundSoundKey = L"system_surround_sound";
 constexpr auto GameDateKey = L"system_game_date"; ///< yyyymmdd, or -1 for the Xbox's date.
+constexpr auto ExternalContentDirsKey = L"system_external_content_dirs";
 std::atomic<bool> clock_24h_now{};
 constexpr auto GraphicsUpscalingKey = L"graphics_upscaling";
 constexpr auto GraphicsFrameGenKey = L"graphics_frame_gen";
@@ -93,6 +94,12 @@ SystemSettings LoadSystemSettings() {
             const auto raw = winrt::unbox_value<int32_t>(values.Lookup(GameDateKey));
             if (raw > 0) settings.game_date = ClampGameDate({raw / 10000, raw / 100 % 100, raw % 100});
         }
+        if (values.HasKey(ExternalContentDirsKey)) {
+            const auto array = winrt::unbox_value<winrt::Windows::Foundation::Collections::IVectorView<winrt::hstring>>(values.Lookup(ExternalContentDirsKey));
+            for (const auto& hstr : array) {
+                settings.external_content_dirs.push_back(hstr.c_str());
+            }
+        }
     } catch (...) { /* Missing or invalid values keep following the system. */ }
     return settings;
 }
@@ -122,6 +129,12 @@ bool SaveSystemSettings(const SystemSettings& settings) {
             date = d.year * 10000 + d.month * 100 + d.day;
         }
         values.Insert(GameDateKey, winrt::box_value(date));
+        // External content directories
+        winrt::Windows::Foundation::Collections::IVector<winrt::hstring> dirs_vec = winrt::single_threaded_vector<winrt::hstring>();
+        for (const auto& dir : settings.external_content_dirs) {
+            dirs_vec.Append(winrt::to_hstring(dir));
+        }
+        values.Insert(ExternalContentDirsKey, winrt::box_value(dirs_vec));
         return true;
     } catch (...) { return false; }
 }
