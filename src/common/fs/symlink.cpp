@@ -8,8 +8,6 @@
 #include <windows.h>
 #endif
 
-#include <boost/filesystem.hpp>
-
 namespace fs = std::filesystem;
 
 // The sole purpose of this file is to treat symlinks like symlinks on POSIX,
@@ -50,7 +48,7 @@ bool CreateSymlink(fs::path from, fs::path to)
 
 bool IsSymlink(const fs::path &path)
 {
-    return boost::filesystem::is_symlink(boost::filesystem::path{path});
+    return fs::is_symlink(fs::path{path});
 }
 
 } // namespace Common::FS
