@@ -221,7 +221,7 @@ if(MSVC)
 endif()
 
 # TODO(crueter): Cleanup, each dep that has a bundled option should allow to choose between bundled, external, system
-option(ENABLE_CUBEB "Enables the cubeb audio backend" ON)
+cmake_dependent_option(ENABLE_CUBEB "Enables the cubeb audio backend" ON "NOT CMAKE_SYSTEM_NAME STREQUAL WindowsStore" OFF)
 
 set(EXT_DEFAULT OFF)
 if (MSVC OR ANDROID)
