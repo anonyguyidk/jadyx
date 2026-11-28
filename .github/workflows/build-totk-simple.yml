@@ -69,7 +69,7 @@ jobs:
 
       - name: Configure CMake (UWP x64)
         run: |
-          cmake --% -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION=${{ env.JADYX_VERSION }}
+          cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
         shell: pwsh
 
       - name: Build
