@@ -43,7 +43,21 @@ jobs:
 
       - name: Install UWP workload
         run: |
-          vs_installer.exe --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.Universal --includeRecommended
+          $vsInstaller = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe"
+          if (-not (Test-Path $vsInstaller)) {
+            $vsInstaller = "C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe"
+          }
+          if (-not (Test-Path $vsInstaller)) {
+            $vsInstaller = "C:\Program Files\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe"
+          }
+          if (-not (Test-Path $vsInstaller)) {
+            $vsInstaller = "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe"
+          }
+          if (-not (Test-Path $vsInstaller)) {
+            Write-Host "vs_installer.exe not found, skipping UWP workload install (may already be installed)"
+          } else {
+            & $vsInstaller --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.Universal --includeRecommended
+          }
         shell: pwsh
 
       - name: Configure CMake (UWP x64)
