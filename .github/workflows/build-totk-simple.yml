@@ -35,16 +35,19 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup Visual Studio 2022
+      - name: Setup Visual Studio 18
         uses: microsoft/setup-msbuild@v2
         with:
-          vs-version: '17.0'
+          vs-version: '18.0'
           vs-prerelease: false
 
       - name: Install UWP workload
         run: |
           $vsInstallerPaths = @(
             "C:\Program Files\Microsoft Visual Studio\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\18\Enterprise\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\18\Professional\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\18\Community\Installer\vs_installer.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe",
             "C:\Program Files\Microsoft Visual Studio\2022\Community\Installer\vs_installer.exe",
@@ -69,7 +72,7 @@ jobs:
 
       - name: Configure CMake (UWP x64)
         run: |
-          cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
+          cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 18 2026" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
         shell: pwsh
 
       - name: Build
