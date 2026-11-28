@@ -41,6 +41,9 @@ jobs:
           vs-version: '18.0'
           vs-prerelease: false
 
+      - name: Install Vulkan SDK (provides glslangValidator)
+        run: choco install vulkan-sdk -y
+
       - name: Install UWP workload
         run: |
           $vsInstallerPaths = @(
