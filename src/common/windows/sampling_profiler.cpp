@@ -314,6 +314,18 @@ private:
     std::map<u64, u64> thunk_rips; // offset into the thunks: samples
     std::unordered_map<DWORD64, std::string> module_names;
 
+    u8* stack_copy{};
+    std::vector<ThreadEntry*> threads;
+    u64 seen_generation{~u64{}};
+
+    std::chrono::steady_clock::time_point window_start;
+    u64 window_ticks{};
+    u64 sampler_cpu_start{};
+    u64 suspended_ns{};
+    u64 max_suspended_ns{};
+    u64 suspensions{};
+    u64 dropped_samples{};
+
     void Run() {
         if (auto* set_description = reinterpret_cast<decltype(&SetThreadDescription)>(
                 reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"KernelBase.dll"),
