@@ -404,6 +404,9 @@ if (MSVC AND ARCHITECTURE_x86_64 AND CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     if (JADYX_HOST_AVX2)
         add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/arch:AVX2>)
     endif()
+    # Ensure _M_X64 is defined for UWP/WindowsStore x64 builds so winnt.h doesn't
+    # raise C1189 "No Target Architecture" during MSBuild compilation.
+    add_compile_definitions($<$<COMPILE_LANGUAGE:C,CXX>:_M_X64>)
 endif()
 
 # Configure C++ standard
