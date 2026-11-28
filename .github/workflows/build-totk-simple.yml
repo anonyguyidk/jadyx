@@ -43,34 +43,33 @@ jobs:
 
       - name: Install UWP workload
         run: |
-          $vsInstaller = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe"
-          if (-not (Test-Path $vsInstaller)) {
-            $vsInstaller = "C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe"
+          $vsInstallerPaths = @(
+            "C:\Program Files\Microsoft Visual Studio\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe",
+            "C:\Program Files\Microsoft Visual Studio\2022\Community\Installer\vs_installer.exe",
+            "C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\Installer\vs_installer.exe",
+            "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe",
+            "C:\Program Files (x86)\Microsoft Visual Studio\2022\Community\Installer\vs_installer.exe"
+          )
+          $vsInstaller = $null
+          foreach ($path in $vsInstallerPaths) {
+            if (Test-Path $path) {
+              $vsInstaller = $path
+              break
+            }
           }
-          if (-not (Test-Path $vsInstaller)) {
-            $vsInstaller = "C:\Program Files\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe"
-          }
-          if (-not (Test-Path $vsInstaller)) {
-            $vsInstaller = "C:\Program Files (x86)\Microsoft Visual Studio\2022\Professional\Installer\vs_installer.exe"
-          }
-          if (-not (Test-Path $vsInstaller)) {
-            Write-Host "vs_installer.exe not found, skipping UWP workload install (may already be installed)"
-          } else {
+          if ($vsInstaller) {
+            Write-Host "Found vs_installer.exe at: $vsInstaller"
             & $vsInstaller --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.Universal --includeRecommended
+          } else {
+            Write-Host "vs_installer.exe not found at any known path, UWP workload may already be installed"
           }
         shell: pwsh
 
       - name: Configure CMake (UWP x64)
         run: |
-          cmake -B ${{ env.BUILD_DIR }} -S . `
-            -G "Visual Studio 17 2022" `
-            -A x64 `
-            -DCMAKE_SYSTEM_NAME=WindowsStore `
-            -DCMAKE_SYSTEM_VERSION=10.0 `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DJADYX_PACKAGE_NAME=JadyxTotK `
-            -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" `
-            -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
+          cmake --% -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 17 2022" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION=${{ env.JADYX_VERSION }}
         shell: pwsh
 
       - name: Build
