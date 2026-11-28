@@ -288,6 +288,34 @@ public:
     }
 
 private:
+    Options options;
+    std::thread thread;
+    HANDLE stop_event{};
+    HANDLE timer{};
+    LARGE_INTEGER qpc_frequency{[] {
+        LARGE_INTEGER frequency{};
+        QueryPerformanceFrequency(&frequency);
+        return frequency;
+    }()};
+
+    u8* stack_copy{};
+    std::vector<ThreadEntry*> threads;
+    u64 seen_generation{~u64{}};
+
+    std::chrono::steady_clock::time_point window_start;
+    u64 window_ticks{};
+    u64 sampler_cpu_start{};
+    u64 suspended_ns{};
+    u64 max_suspended_ns{};
+    u64 suspensions{};
+    u64 dropped_samples{};
+    std::vector<StackRecord> stacks;
+    std::unordered_map<u64, size_t> stack_index;
+    std::vector<DWORD64> frame_pool;
+    std::map<std::tuple<u32, u64, u64>, u64> thunk_samples; // thread, top two stack words
+    std::map<u64, u64> thunk_rips; // offset into the thunks: samples
+    std::unordered_map<DWORD64, std::string> module_names;
+
     struct StackRecord {
         u32 thread;
         bool waiting;
@@ -416,12 +444,13 @@ private:
             ULONG64 cycles{};
 #if defined(YUZU_UWP_APPCONTAINER) || (defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
             entry.dead = true;
+            continue;
 #else
             if (!QueryThreadCycleTime(entry.handle, &cycles)) {
-#endif
                 entry.dead = true;
                 continue;
             }
+#endif
             const bool ran = cycles - entry.last_cycles >= RUNNING_CYCLES;
             entry.last_cycles = cycles;
             u32 weight = 1;
