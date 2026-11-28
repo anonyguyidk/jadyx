@@ -316,7 +316,9 @@ endif()
 # "No Target Architecture" during MSBuild compilation. Use ARCHITECTURE_x86_64
 # instead of CMAKE_SYSTEM_NAME because the vcpkg toolchain may override the latter.
 if (MSVC AND ARCHITECTURE_x86_64)
-    add_compile_options(/D_M_X64)
+    # Force-include arch_force.h which defines _M_X64; /FI passes through the VS
+    # generator as AdditionalOptions where compile definitions may be dropped.
+    add_compile_options(/FI"${CMAKE_CURRENT_SOURCE_DIR}/src/common/arch_force.h")
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
@@ -413,7 +415,7 @@ if (MSVC AND ARCHITECTURE_x86_64 AND CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     endif()
     # Ensure _M_X64 is defined for UWP/WindowsStore x64 builds so winnt.h doesn't
     # raise C1189 "No Target Architecture" during MSBuild compilation.
-    add_compile_definitions($<$<COMPILE_LANGUAGE:C,CXX>:_M_X64>)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/FI"${CMAKE_CURRENT_SOURCE_DIR}/src/common/arch_force.h">)
 endif()
 
 # Configure C++ standard
