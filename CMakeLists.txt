@@ -308,6 +308,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
         _CRT_SECURE_NO_WARNINGS
         _WINSOCK_DEPRECATED_NO_WARNINGS
         JADYX_WINDOWS_STORE
+        _M_X64
     )
     add_compile_options(/wd4146)
 endif()
