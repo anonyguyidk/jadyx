@@ -813,15 +813,6 @@ private:
         }
     }
 
-    Options options;
-    std::thread thread;
-    HANDLE stop_event{};
-    HANDLE timer{};
-    LARGE_INTEGER qpc_frequency{[] {
-        LARGE_INTEGER frequency{};
-        QueryPerformanceFrequency(&frequency);
-        return frequency;
-    }()};
 };
 std::mutex sampler_mutex;
 std::unique_ptr<Sampler> sampler;
