@@ -81,6 +81,14 @@ struct Config {
     /// audio, HLE services) are paused too. Without it they may read a page still zero or have a
     /// write of theirs overwritten by the fill.
     bool pause_hosts{true};
+    /// Granule size in pages (default 64 = 2 MiB). Smaller = finer granularity, more metadata.
+    u32 granule_pages{64};
+    /// Chunk size in pages for read-back windows (default 16).
+    u32 chunk_pages{16};
+    /// Base read window in chunks (default 2).
+    u32 base_window{2};
+    /// Prefetch window in chunks (default 8).
+    u32 prefetch_window{8};
 };
 
 /// The calling thread runs guest code: it is paused while a read back fills pages. Unregistered

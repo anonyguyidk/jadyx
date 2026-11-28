@@ -44,7 +44,10 @@ enum class GPUVendor {
 };
 
 enum class TitleID : std::uint64_t {
-    NinjaGaidenRagebound = 0x0100781020710000ULL
+    NinjaGaidenRagebound = 0x0100781020710000ULL,
+    ZeldaTearsOfTheKingdom = 0x0100F2C0115B6000ULL,
+    ZeldaTearsOfTheKingdomEur = 0x01009ED01241E000ULL,
+    ZeldaTearsOfTheKingdomJpn = 0x01006F801232A000ULL
 };
 
 struct EnvironmentInfo {

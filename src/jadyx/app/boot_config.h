@@ -461,6 +461,14 @@ struct BootConfig {
     /// With the pause, the host threads that reach guest memory are paused too
     /// (guest_swap_pause_hosts=0: the guest threads only).
     bool guest_swap_pause_hosts{true};
+    /// Permafrost tuning: granule size in pages ("permafrost_granule_pages="). Smaller = finer granularity.
+    u32 permafrost_granule_pages{64};
+    /// Permafrost tuning: chunk size in pages ("permafrost_chunk_pages=").
+    u32 permafrost_chunk_pages{16};
+    /// Permafrost tuning: base read window in chunks ("permafrost_base_window=").
+    u32 permafrost_base_window{2};
+    /// Permafrost tuning: prefetch window in chunks ("permafrost_prefetch_window=").
+    u32 permafrost_prefetch_window{8};
     /// One owner for the free memory (jadyx/app/memory_coordinator.h, "memory_coordinator=0" turns
     /// it off): when Permafrost evicts what the guest reads straight back, the textures and the
     /// trims give way first and only then Permafrost's marks come down, never below

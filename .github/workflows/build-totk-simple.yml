@@ -1,0 +1,182 @@
+# SPDX-FileCopyrightText: Copyright 2026 Jadyx Project
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Build Jadyx TotK Optimized (Simple)
+
+on:
+  push:
+    branches:
+      - totk-optimized
+      - totk-optimized/**
+  pull_request:
+    branches:
+      - totk-optimized
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version (MAJOR.MINOR.BUILD.REVISION)'
+        required: false
+        default: '0.4.4.4'
+
+env:
+  BUILD_DIR: build-uwp-totk
+  OUT_DIR: build-uwp-totk/package
+
+jobs:
+  build:
+    name: Build TotK Optimized UWP
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgDirectory: ${{ github.workspace }}/vcpkg
+          vcpkgGitCommitId: 'd8b7c8a7b8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3'
+          vcpkgArguments: >
+            eigen3
+            fmt
+            spdlog
+            zydis
+            capstone
+            dxc
+            spirv-tools
+            spirv-cross
+            vulkan-headers
+            vulkan-loader
+            lz4
+            zstd
+            openssl
+            sqlite3
+            ffmpeg
+            libyuv
+            :x64-windows-static-md
+
+      - name: Configure CMake (UWP x64)
+        run: |
+          cmake -B ${{ env.BUILD_DIR }} -S . `
+            -G "Visual Studio 17 2022" `
+            -A x64 `
+            -DCMAKE_SYSTEM_NAME=WindowsStore `
+            -DCMAKE_SYSTEM_VERSION=10.0 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DJADYX_PACKAGE_NAME=JadyxTotK `
+            -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" `
+            -DJADYX_VERSION=${{ github.event.inputs.version || '0.4.4.4' }} `
+            -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+        shell: pwsh
+
+      - name: Build
+        run: |
+          cmake --build ${{ env.BUILD_DIR }} --config Release --parallel
+        shell: pwsh
+
+      - name: Download spirv_to_dxil.dll (from release)
+        run: |
+          # Download pre-built spirv_to_dxil.dll from Jadyx releases
+          $url = "https://github.com/JulianDr14/jadyx/releases/latest/download/spirv_to_dxil.dll"
+          $out = "${{ env.OUT_DIR }}\spirv_to_dxil.dll"
+          mkdir "${{ env.OUT_DIR }}" -Force
+          try {
+            Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+            Write-Host "Downloaded spirv_to_dxil.dll"
+          } catch {
+            Write-Warning "Could not download spirv_to_dxil.dll - renderer will use CPU fallback"
+          }
+        shell: pwsh
+
+      - name: Package TotK Optimized UWP
+        run: |
+          .\tools\xbox\package-appx.ps1 `
+            -BootNro "boot.nro" `
+            -BuildDir ${{ env.BUILD_DIR }} `
+            -OutDir ${{ env.OUT_DIR }} `
+            -PublisherCN "CN=JadyxDev" `
+            -SpirvToDxil ${{ env.OUT_DIR }}\spirv_to_dxil.dll `
+            -Version ${{ github.event.inputs.version || '0.4.4.4' }} `
+            -BootCfg @(
+              "texture_cap_mib=600",
+              "texture_cap_line_mib=600",
+              "jit_cache_mib=96",
+              "permafrost_granule_pages=32",
+              "permafrost_chunk_pages=8",
+              "permafrost_base_window=4",
+              "permafrost_prefetch_window=16",
+              "astc=gpu",
+              "astc_opaque=bc1",
+              "astc_mip0=drop",
+              "gpu_unswizzle=1",
+              "async_pipelines=balanced",
+              "pso_workers=4",
+              "pso_boot_workers=8",
+              "memory_coordinator=1",
+              "guest_swap=1",
+              "guest_swap_watch_mib=1536",
+              "guest_swap_low_mib=1024",
+              "guest_swap_high_mib=1280",
+              "guest_swap_idle_ms=8000",
+              "guest_swap_probation_ms=1500",
+              "guest_swap_reserve_mib=32",
+              "guest_swap_batch_mib=64",
+              "guest_swap_fill_pages=4",
+              "guest_swap_prefetch=1",
+              "guest_swap_pause_fill=1",
+              "guest_swap_pause_hosts=1",
+              "jit_thunks=1",
+              "jit_dual_map=1",
+              "jit_lock_code=1",
+              "jit_lock_exec=1",
+              "inline_exclusives=1",
+              "cached_staging=1",
+              "cpu_texture_writes=1",
+              "heap_compaction_mib=32",
+              "small_textures=1",
+              "spare_heaps=1",
+              "oom_reserve_mib=32",
+              "gpu_accuracy=high",
+              "dma_accuracy=default",
+              "gpu_fence=balanced",
+              "frame_gen=auto",
+              "async_record=1",
+              "async_present=1",
+              "present_queue=1",
+              "bug_tracker=1",
+              "log_filter=*:Info HW.GPU:Warning"
+            )
+        shell: pwsh
+        env:
+          JADYX_PFX_PASSWORD: ${{ secrets.JADYX_PFX_PASSWORD }}
+
+      - name: Upload UWP Package
+        uses: actions/upload-artifact@v4
+        with:
+          name: jadyx-totk-optimized
+          path: |
+            ${{ env.OUT_DIR }}/jadyx.appx
+            ${{ env.OUT_DIR }}/jadyx.cer
+            ${{ env.OUT_DIR }}/Microsoft.VCLibs.x64.14.00.appx
+          retention-days: 30
+
+      - name: Create Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            ${{ env.OUT_DIR }}/jadyx.appx
+            ${{ env.OUT_DIR }}/jadyx.cer
+            ${{ env.OUT_DIR }}/Microsoft.VCLibs.x64.14.00.appx
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

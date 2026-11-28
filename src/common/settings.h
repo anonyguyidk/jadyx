@@ -613,6 +613,78 @@ struct Values {
                                                   true,
                                                   true};
 
+    // Xbox TotK Optimizations
+    SwitchableSetting<u32, true> texture_memory_cap_mib{linkage,
+                                                        768,
+                                                        256,
+                                                        2048,
+                                                        "texture_memory_cap_mib",
+                                                        Category::RendererAdvanced,
+                                                        Specialization::Countable,
+                                                        true,
+                                                        true};
+
+    SwitchableSetting<u32, true> texture_memory_line_mib{linkage,
+                                                         768,
+                                                         256,
+                                                         2048,
+                                                         "texture_memory_line_mib",
+                                                         Category::RendererAdvanced,
+                                                         Specialization::Countable,
+                                                         true,
+                                                         true};
+
+    SwitchableSetting<u32, true> jit_cache_mib{linkage,
+                                               128,
+                                               32,
+                                               256,
+                                               "jit_cache_mib",
+                                               Category::RendererAdvanced,
+                                               Specialization::Countable,
+                                               true,
+                                               true};
+
+    // Permafrost tuning
+    SwitchableSetting<u32, true> permafrost_granule_pages{linkage,
+                                                          64,
+                                                          16,
+                                                          128,
+                                                          "permafrost_granule_pages",
+                                                          Category::RendererAdvanced,
+                                                          Specialization::Countable,
+                                                          true,
+                                                          true};
+
+    SwitchableSetting<u32, true> permafrost_chunk_pages{linkage,
+                                                        16,
+                                                        4,
+                                                        32,
+                                                        "permafrost_chunk_pages",
+                                                        Category::RendererAdvanced,
+                                                        Specialization::Countable,
+                                                        true,
+                                                        true};
+
+    SwitchableSetting<u32, true> permafrost_base_window{linkage,
+                                                        2,
+                                                        1,
+                                                        8,
+                                                        "permafrost_base_window",
+                                                        Category::RendererAdvanced,
+                                                        Specialization::Countable,
+                                                        true,
+                                                        true};
+
+    SwitchableSetting<u32, true> permafrost_prefetch_window{linkage,
+                                                            8,
+                                                            2,
+                                                            32,
+                                                            "permafrost_prefetch_window",
+                                                            Category::RendererAdvanced,
+                                                            Specialization::Countable,
+                                                            true,
+                                                            true};
+
 #ifdef __ANDROID__
     SwitchableSetting<bool> use_optimized_vertex_buffers{linkage,
                                                  false,

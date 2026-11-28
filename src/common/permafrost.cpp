@@ -35,28 +35,33 @@ namespace {
 // Probation -> Busy (a touch) and Swapped -> Busy (a read back) belong to the faulting thread or
 // the prefetch thread. Busy is owned by whoever moved the granule into it.
 enum State : u8 { Resident, Probation, Busy, Swapped };
-using Mask = std::bitset<GRANULE_PAGES>;
 constexpr u32 NO_SLOT = ~u32{};
 constexpr u16 NO_PROBE = 0xFFFF;
-
-// A read back covers whole chunks of the granule.
-constexpr size_t CHUNK_PAGES = 16;
-constexpr size_t GRANULE_CHUNKS = GRANULE_PAGES / CHUNK_PAGES;
-// Chunks read on a first fault, doubled while the faults walk forward.
-constexpr size_t BASE_WINDOW = 2;
-// Chunks the prefetch thread reads at a time, letting the faults in between.
-constexpr size_t PREFETCH_WINDOW = 8;
-// A granule with this little left on disk comes back whole.
-constexpr size_t SMALL_REST_PAGES = 2 * CHUNK_PAGES;
-// Quick refaults that make a granule hot: the rest of it is prefetched after a fault.
 constexpr u8 HOT_HEAT = 2;
 constexpr u8 MAX_HEAT = 8;
-// Buffers a read back lands in before any page of the granule is committed.
 constexpr size_t READ_BUFFERS = 4;
 constexpr size_t MAX_WRITERS = 4;
 constexpr size_t PREFETCH_QUEUE = 256;
-// Granules the scout looks at per hold of the decommit mutex.
 constexpr size_t SCOUT_BATCH = 32;
+
+// These are now configurable via Config, initialized in Init()
+size_t g_granule_pages = 64;
+size_t g_granule_size = 2 * 1024 * 1024;
+size_t g_granule_chunks = 4;
+size_t g_chunk_pages = 16;
+size_t g_base_window = 2;
+size_t g_prefetch_window = 8;
+size_t g_small_rest_pages = 32;
+
+// A read back covers whole chunks of the granule.
+inline size_t CHUNK_PAGES() { return g_chunk_pages; }
+inline size_t GRANULE_CHUNKS() { return g_granule_chunks; }
+inline size_t BASE_WINDOW() { return g_base_window; }
+inline size_t PREFETCH_WINDOW() { return g_prefetch_window; }
+inline size_t SMALL_REST_PAGES() { return g_small_rest_pages; }
+inline size_t GRANULE_PAGES() { return g_granule_pages; }
+inline size_t GRANULE_SIZE() { return g_granule_size; }
+using Mask = std::bitset<64>; // Max 64 pages per granule (will be resized in Init)
 
 struct Granule {
     std::atomic<u8> state{Resident};
@@ -252,20 +257,20 @@ void Wait(const std::atomic<u8>& state) {
 std::pair<size_t, size_t> Span(const Mask& mask) {
     size_t first = 0;
     while (!mask[first]) ++first;
-    size_t last = GRANULE_PAGES;
+    size_t last = GRANULE_PAGES();
     while (!mask[last - 1]) --last;
     return {first, last};
 }
 
 template <typename F>
 void ForEachRun(const Mask& mask, F&& f) {
-    for (size_t first = 0; first < GRANULE_PAGES;) {
+    for (size_t first = 0; first < GRANULE_PAGES();) {
         if (!mask[first]) {
             ++first;
             continue;
         }
         size_t last = first + 1;
-        while (last < GRANULE_PAGES && mask[last]) ++last;
+        while (last < GRANULE_PAGES() && mask[last]) ++last;
         f(first, last - first);
         first = last;
     }
@@ -273,13 +278,13 @@ void ForEachRun(const Mask& mask, F&& f) {
 
 Mask CommittedPages(const u8* begin) {
     Mask committed;
-    for (size_t page = 0; page < GRANULE_PAGES;) {
+    for (size_t page = 0; page < GRANULE_PAGES();) {
         MEMORY_BASIC_INFORMATION info{};
         if (VirtualQuery(begin + page * PAGE_SIZE, &info, sizeof(info)) == 0) {
             break;
         }
         const size_t end = (std::min)(
-            GRANULE_PAGES,
+            GRANULE_PAGES(),
             static_cast<size_t>(static_cast<const u8*>(info.BaseAddress) + info.RegionSize - begin) /
                 PAGE_SIZE);
         if (info.State == MEM_COMMIT) {
@@ -294,7 +299,7 @@ Mask CommittedPages(const u8* begin) {
 bool NothingCommitted(const u8* begin) {
     MEMORY_BASIC_INFORMATION info{};
     return VirtualQuery(begin, &info, sizeof(info)) != 0 && info.State != MEM_COMMIT &&
-           static_cast<const u8*>(info.BaseAddress) + info.RegionSize >= begin + GRANULE_SIZE;
+           static_cast<const u8*>(info.BaseAddress) + info.RegionSize >= begin + GRANULE_SIZE();
 }
 
 DWORD PageProtection(const u8* page) {
@@ -426,7 +431,7 @@ bool CommitPages(Engine& e, u8* address, size_t size) {
 bool ReadBack(Engine& e, Granule& g, u8* begin, size_t first_chunk, size_t last_chunk,
               bool prefetch) {
     Mask want;
-    for (size_t page = first_chunk * CHUNK_PAGES; page < last_chunk * CHUNK_PAGES; ++page) {
+    for (size_t page = first_chunk * CHUNK_PAGES(); page < last_chunk * CHUNK_PAGES(); ++page) {
         if (g.data[page]) want.set(page);
     }
     if (want.none()) {
@@ -438,7 +443,7 @@ bool ReadBack(Engine& e, Granule& g, u8* begin, size_t first_chunk, size_t last_
     const size_t buffer_index = AcquireReadBuffer(e);
     u8* const buffer = e.read_buffers[buffer_index];
     bool ok = Transfer(e.file, e.read_events[buffer_index], false, buffer + first * PAGE_SIZE,
-                       u64{g.slot} * GRANULE_SIZE + first * PAGE_SIZE, (last - first) * PAGE_SIZE);
+                       u64{g.slot} * GRANULE_SIZE() + first * PAGE_SIZE, (last - first) * PAGE_SIZE);
     Mask filled;
     std::unique_lock<std::mutex> pause_lock;
     std::array<HANDLE, MAX_GUEST_THREADS> paused{};
@@ -563,19 +568,19 @@ bool SwapIn(Engine& e, Granule& g, size_t index, u8* begin, size_t page, u64 now
         g.window = 0;
     }
     g.last_access.store(now, std::memory_order_relaxed);
-    const size_t chunk = page / CHUNK_PAGES;
+    const size_t chunk = page / CHUNK_PAGES();
     size_t first_chunk = chunk;
-    size_t window = GRANULE_CHUNKS;
+    size_t window = GRANULE_CHUNKS();
     bool prefetch = false;
-    if (g.data.count() <= SMALL_REST_PAGES) {
+    if (g.data.count() <= SMALL_REST_PAGES()) {
         first_chunk = 0;
     } else {
         window = g.window != 0 && chunk == g.next_chunk
-                     ? (std::min)(size_t{g.window} * 2, GRANULE_CHUNKS)
-                     : BASE_WINDOW;
-        prefetch = g.heat >= HOT_HEAT || window >= PREFETCH_WINDOW;
+                     ? (std::min)(size_t{g.window} * 2, GRANULE_CHUNKS())
+                     : BASE_WINDOW();
+        prefetch = g.heat >= HOT_HEAT || window >= PREFETCH_WINDOW();
     }
-    const size_t last_chunk = (std::min)(first_chunk + window, GRANULE_CHUNKS);
+    const size_t last_chunk = (std::min)(first_chunk + window, GRANULE_CHUNKS());
     g.window = static_cast<u8>(window);
     g.next_chunk = static_cast<u8>(last_chunk);
     const bool ok = ReadBack(e, g, begin, first_chunk, last_chunk, false);
@@ -602,9 +607,9 @@ void PrefetchLoop(Engine* e) {
         }
         Granule& g = e->table[index];
         g.prefetch_queued.store(false);
-        u8* const begin = e->base + size_t{index} * GRANULE_SIZE;
+        u8* const begin = e->base + size_t{index} * GRANULE_SIZE();
         // A window at a time, letting go in between: a fault elsewhere in it waits one window.
-        for (size_t chunk = 0; chunk < GRANULE_CHUNKS && !e->stop.load();) {
+        for (size_t chunk = 0; chunk < GRANULE_CHUNKS() && !e->stop.load();) {
             u8 state = Swapped;
             if (!g.state.compare_exchange_strong(state, Busy)) {
                 if (state != Busy) break;
@@ -612,14 +617,14 @@ void PrefetchLoop(Engine* e) {
                 continue;
             }
             const auto holds_data = [&](size_t c) {
-                for (size_t page = c * CHUNK_PAGES; page < (c + 1) * CHUNK_PAGES; ++page) {
+                for (size_t page = c * CHUNK_PAGES(); page < (c + 1) * CHUNK_PAGES(); ++page) {
                     if (g.data[page]) return true;
                 }
                 return false;
             };
-            while (chunk < GRANULE_CHUNKS && !holds_data(chunk)) ++chunk;
-            const size_t last = (std::min)(chunk + PREFETCH_WINDOW, GRANULE_CHUNKS);
-            const bool ok = chunk == GRANULE_CHUNKS || ReadBack(*e, g, begin, chunk, last, true);
+            while (chunk < GRANULE_CHUNKS() && !holds_data(chunk)) ++chunk;
+            const size_t last = (std::min)(chunk + PREFETCH_WINDOW(), GRANULE_CHUNKS());
+            const bool ok = chunk == GRANULE_CHUNKS() || ReadBack(*e, g, begin, chunk, last, true);
             const bool rest = g.data.any();
             SettleOut(g);
             if (!ok || !rest) break;
@@ -658,7 +663,7 @@ u64 Evict(Engine& e, Granule& g, u8* begin, size_t writer) {
         return keep();
     }
     Mask fresh;
-    for (size_t i = 0; i < GRANULE_PAGES; ++i) {
+    for (size_t i = 0; i < GRANULE_PAGES(); ++i) {
         if (committed[i] && !IsClear(begin + i * PAGE_SIZE)) fresh.set(i);
     }
     u32 slot = g.slot;
@@ -668,13 +673,13 @@ u64 Evict(Engine& e, Granule& g, u8* begin, size_t writer) {
         bool ok = slot != NO_SLOT;
         u8* const staging = e.staging[writer];
         // What the slot holds already stays: the new pages go in the stretches between.
-        for (size_t first = 0; ok && first < GRANULE_PAGES;) {
+        for (size_t first = 0; ok && first < GRANULE_PAGES();) {
             if (g.data[first]) {
                 ++first;
                 continue;
             }
             size_t last = first + 1;
-            while (last < GRANULE_PAGES && !g.data[last]) ++last;
+            while (last < GRANULE_PAGES() && !g.data[last]) ++last;
             size_t from = first;
             while (from < last && !fresh[from]) ++from;
             if (from < last) {
@@ -684,7 +689,7 @@ u64 Evict(Engine& e, Granule& g, u8* begin, size_t writer) {
                     if (fresh[i]) std::memcpy(staging + i * PAGE_SIZE, begin + i * PAGE_SIZE, PAGE_SIZE);
                 }
                 ok = Transfer(e.file, e.write_events[writer], true, staging + from * PAGE_SIZE,
-                              u64{slot} * GRANULE_SIZE + from * PAGE_SIZE, (to - from) * PAGE_SIZE);
+                              u64{slot} * GRANULE_SIZE() + from * PAGE_SIZE, (to - from) * PAGE_SIZE);
             }
             first = last;
         }
@@ -741,7 +746,7 @@ void WriterLoop(Engine* e, size_t writer) {
         }
         Granule& g = e->table[index];
         const u64 bytes = g.probation_bytes;
-        e->released_pending.fetch_add(Evict(*e, g, e->base + size_t{index} * GRANULE_SIZE, writer),
+        e->released_pending.fetch_add(Evict(*e, g, e->base + size_t{index} * GRANULE_SIZE(), writer),
                                       std::memory_order_relaxed);
         e->writing_bytes.fetch_sub(bytes, std::memory_order_relaxed);
         e->writer_jobs.fetch_sub(1);
@@ -779,7 +784,7 @@ bool ArmPage(Engine& e, Granule& g, u8* begin, size_t page) {
 // of it is decommitted meanwhile, and only the swapper moves it off resident.
 void Arm(Engine& e, Granule& g, u8* begin) {
     for (int attempt = 0; attempt < 3; ++attempt) {
-        const size_t page = NextRandom(e) % GRANULE_PAGES;
+        const size_t page = NextRandom(e) % GRANULE_PAGES();
         if (PageProtection(begin + page * PAGE_SIZE) == PAGE_READWRITE) {
             ArmPage(e, g, begin, page);
             return;
@@ -793,7 +798,7 @@ void Arm(Engine& e, Granule& g, u8* begin) {
         return;
     }
     size_t nth = NextRandom(e) % count;
-    for (size_t page = 0; page < GRANULE_PAGES; ++page) {
+    for (size_t page = 0; page < GRANULE_PAGES(); ++page) {
         if (committed[page] && nth-- == 0) {
             if (PageProtection(begin + page * PAGE_SIZE) == PAGE_READWRITE) {
                 ArmPage(e, g, begin, page);
@@ -821,7 +826,7 @@ void Scout(Engine& e, u64 now, std::mutex& decommit_mutex) {
             if (g.state.load(std::memory_order_acquire) != Resident) {
                 continue;
             }
-            u8* const begin = e.base + index * GRANULE_SIZE;
+            u8* const begin = e.base + index * GRANULE_SIZE();
             if (g.empty.load(std::memory_order_relaxed)) {
                 // Something may commit pages without a fault: looked at again now and then.
                 if (round % 8 != index % 8 || NothingCommitted(begin)) {
@@ -905,7 +910,7 @@ Engine* Find(const u8* address, size_t& index) {
     if (e == nullptr || address < e->base || address >= e->base + e->size) {
         return nullptr;
     }
-    index = static_cast<size_t>(address - e->base) / GRANULE_SIZE;
+    index = static_cast<size_t>(address - e->base) / GRANULE_SIZE();
     return e;
 }
 
@@ -950,15 +955,24 @@ HANDLE NewEvent() {
 } // namespace
 
 bool Init(u8* base, size_t size, const Platform& platform, const Config& config) {
-    if (g_engine.load() != nullptr || base == nullptr || size < GRANULE_SIZE ||
+    // Initialize configurable constants from config
+    g_granule_pages = config.granule_pages;
+    g_granule_size = g_granule_pages * PAGE_SIZE;
+    g_chunk_pages = config.chunk_pages;
+    g_granule_chunks = g_granule_pages / g_chunk_pages;
+    g_base_window = config.base_window;
+    g_prefetch_window = config.prefetch_window;
+    g_small_rest_pages = 2 * g_chunk_pages;
+
+    if (g_engine.load() != nullptr || base == nullptr || size < g_granule_size ||
         reinterpret_cast<uintptr_t>(base) % (64 * 1024) != 0 || !platform.commit ||
         !platform.protect || !platform.allocate) {
         return false;
     }
     auto* const e = new Engine();
     e->base = base;
-    e->granules = size / GRANULE_SIZE;
-    e->size = e->granules * GRANULE_SIZE;
+    e->granules = size / GRANULE_SIZE();
+    e->size = e->granules * GRANULE_SIZE();
     e->platform = platform;
     e->config = config;
     e->writer_count = std::clamp<size_t>(config.writers, 1, MAX_WRITERS);
@@ -1033,7 +1047,7 @@ bool OnFault(u8* address, bool (*commit)(u8* address)) {
         return commit(address);
     }
     Granule& g = e->table[index];
-    u8* const begin = e->base + index * GRANULE_SIZE;
+    u8* const begin = e->base + index * GRANULE_SIZE();
     const size_t page = static_cast<size_t>(address - begin) / PAGE_SIZE;
     for (;;) {
         g.in_flight.fetch_add(1);
@@ -1087,14 +1101,14 @@ void ForgetPages(u8* begin, u8* end) {
     if (begin >= end) {
         return;
     }
-    const size_t first_granule = static_cast<size_t>(begin - e->base) / GRANULE_SIZE;
-    const size_t last_granule = static_cast<size_t>(end - 1 - e->base) / GRANULE_SIZE;
+    const size_t first_granule = static_cast<size_t>(begin - e->base) / GRANULE_SIZE();
+    const size_t last_granule = static_cast<size_t>(end - 1 - e->base) / GRANULE_SIZE();
     for (size_t index = first_granule; index <= last_granule; ++index) {
         Granule& g = e->table[index];
-        u8* const granule = e->base + index * GRANULE_SIZE;
+        u8* const granule = e->base + index * GRANULE_SIZE();
         const size_t first = static_cast<size_t>((std::max)(begin, granule) - granule) / PAGE_SIZE;
         const size_t last =
-            static_cast<size_t>((std::min)(end, granule + GRANULE_SIZE) - granule) / PAGE_SIZE;
+            static_cast<size_t>((std::min)(end, granule + GRANULE_SIZE()) - granule) / PAGE_SIZE;
         // An armed probe on a page that goes is no probe any more.
         if (u16 probe = g.probe.load(); probe != NO_PROBE && probe >= first && probe < last) {
             g.probe.compare_exchange_strong(probe, NO_PROBE);
@@ -1144,7 +1158,7 @@ const u8* ClipUntouched(const u8* begin, const u8* end) {
         return end;
     }
     for (; index < e->granules; ++index) {
-        const u8* const granule = e->base + index * GRANULE_SIZE;
+        const u8* const granule = e->base + index * GRANULE_SIZE();
         if (granule >= end) {
             break;
         }
@@ -1197,7 +1211,7 @@ void LookAtPages(const u8* granule, size_t first, size_t last, Mask& committed, 
 void InspectGranuleCommitted(Engine& e, size_t index, size_t first, size_t last, size_t shown,
                              PageVisitor visit, void* context) {
     Granule& g = e.table[index];
-    u8* const granule = e.base + index * GRANULE_SIZE;
+    u8* const granule = e.base + index * GRANULE_SIZE();
     const u8 state = Hold(g);
     Mask committed;
     Mask no_access;
@@ -1245,7 +1259,7 @@ bool InspectGranuleSwapped(Engine& e, size_t index, size_t first, size_t last, s
     const size_t buffer_index = AcquireReadBuffer(e);
     u8* const buffer = e.read_buffers[buffer_index];
     const bool ok = Transfer(e.file, e.read_events[buffer_index], false, buffer + span_first * PAGE_SIZE,
-                             u64{g.slot} * GRANULE_SIZE + span_first * PAGE_SIZE,
+                             u64{g.slot} * GRANULE_SIZE() + span_first * PAGE_SIZE,
                              (span_last - span_first) * PAGE_SIZE);
     // The buffer is its own from here: a fault in the granule need not wait for the visitor.
     Settle(g, static_cast<State>(state));
@@ -1263,9 +1277,9 @@ template <typename F>
 void ForEachGranulePart(const Engine& e, const u8* begin, size_t pages, F&& f) {
     for (size_t shown = 0; shown < pages;) {
         const size_t offset = static_cast<size_t>(begin - e.base) + shown * PAGE_SIZE;
-        const size_t first = offset % GRANULE_SIZE / PAGE_SIZE;
-        const size_t last = (std::min)(GRANULE_PAGES, first + pages - shown);
-        if (!f(offset / GRANULE_SIZE, first, last, shown)) {
+        const size_t first = offset % GRANULE_SIZE() / PAGE_SIZE;
+        const size_t last = (std::min)(GRANULE_PAGES(), first + pages - shown);
+        if (!f(offset / GRANULE_SIZE(), first, last, shown)) {
             return;
         }
         shown += last - first;
@@ -1399,7 +1413,7 @@ StepResult Step(u64 want, Urgency urgency, std::mutex& decommit_mutex) {
         }
         std::scoped_lock lock{decommit_mutex};
         if (const u64 bytes = StartProbation(*e, e->table[index],
-                                             e->base + size_t{index} * GRANULE_SIZE, now)) {
+                                             e->base + size_t{index} * GRANULE_SIZE(), now)) {
             pending += bytes;
             e->batch_used += bytes;
             ++result.probation;
@@ -1551,7 +1565,7 @@ std::string DescribePage(const u8* address) {
         return {};
     }
     const Granule& g = e->table[index];
-    const size_t page = static_cast<size_t>(address - e->base) % GRANULE_SIZE / PAGE_SIZE;
+    const size_t page = static_cast<size_t>(address - e->base) % GRANULE_SIZE() / PAGE_SIZE;
     const auto now = std::chrono::steady_clock::now();
     const auto ms_ago = [&](std::chrono::steady_clock::time_point at) {
         return std::chrono::duration<double, std::milli>(now - at).count();

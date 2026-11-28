@@ -283,6 +283,10 @@ void ApplyBootConfig(const BootConfig& config, const BootSurface& surface, bool 
         .prefetch = config.guest_swap_prefetch,
         .pause_fill = config.guest_swap_pause_fill,
         .pause_hosts = config.guest_swap_pause_hosts,
+        .granule_pages = config.permafrost_granule_pages,
+        .chunk_pages = config.permafrost_chunk_pages,
+        .base_window = config.permafrost_base_window,
+        .prefetch_window = config.permafrost_prefetch_window,
     });
     // Keep the shared setting for other backends. D3D12 prepares on workers and always waits
     // for the exact PSO when a dependent draw reaches the command stream.

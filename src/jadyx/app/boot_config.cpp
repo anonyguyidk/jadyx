@@ -155,6 +155,30 @@ void ParseBootConfigFile(const std::string& install_path, BootConfig& config) {
                        line == "guest_swap_pause_fill=0") {
                 config.guest_swap_pause_fill = line == "guest_swap_pause_fill=1";
                 WriteDiag("boot.cfg: " + line);
+            } else if (line.starts_with("permafrost_granule_pages=")) {
+                config.permafrost_granule_pages = std::clamp(
+                    static_cast<u32>(std::strtoul(line.c_str() + 25, nullptr, 10)),
+                    16U, 64U);
+                WriteDiag("boot.cfg: permafrost granule " +
+                          std::to_string(config.permafrost_granule_pages) + " pages");
+            } else if (line.starts_with("permafrost_chunk_pages=")) {
+                config.permafrost_chunk_pages = std::clamp(
+                    static_cast<u32>(std::strtoul(line.c_str() + 23, nullptr, 10)),
+                    4U, 32U);
+                WriteDiag("boot.cfg: permafrost chunk " +
+                          std::to_string(config.permafrost_chunk_pages) + " pages");
+            } else if (line.starts_with("permafrost_base_window=")) {
+                config.permafrost_base_window = std::clamp(
+                    static_cast<u32>(std::strtoul(line.c_str() + 23, nullptr, 10)),
+                    1U, 8U);
+                WriteDiag("boot.cfg: permafrost base window " +
+                          std::to_string(config.permafrost_base_window) + " chunks");
+            } else if (line.starts_with("permafrost_prefetch_window=")) {
+                config.permafrost_prefetch_window = std::clamp(
+                    static_cast<u32>(std::strtoul(line.c_str() + 27, nullptr, 10)),
+                    2U, 32U);
+                WriteDiag("boot.cfg: permafrost prefetch window " +
+                          std::to_string(config.permafrost_prefetch_window) + " chunks");
             } else if (line.starts_with("oom_reserve_mib=")) {
                 config.oom_reserve_mib = std::clamp(
                     static_cast<u32>(std::strtoul(line.c_str() + 16, nullptr, 10)),

@@ -126,6 +126,25 @@ void LoadOverrides(std::uint64_t program_id, const VideoCore::RendererBase& rend
         case TitleID::NinjaGaidenRagebound:
             Settings::values.use_squashed_iterated_blend = true;
             break;
+        case TitleID::ZeldaTearsOfTheKingdom:
+        case TitleID::ZeldaTearsOfTheKingdomEur:
+        case TitleID::ZeldaTearsOfTheKingdomJpn:
+            // TotK optimizations for Xbox 5GB limit
+            Settings::values.texture_memory_cap_mib = 600;
+            Settings::values.texture_memory_line_mib = 600;
+            Settings::values.jit_cache_mib = 96;
+            Settings::values.permafrost_granule_pages = 32;
+            Settings::values.permafrost_chunk_pages = 8;
+            Settings::values.permafrost_base_window = 4;
+            Settings::values.permafrost_prefetch_window = 16;
+            Settings::values.accelerate_astc = Settings::AstcDecodeMode::Gpu;
+            Settings::values.astc_recompression = Settings::AstcRecompression::Bc3;
+            Settings::values.astc_drop_top_level = true;
+            Settings::values.gpu_unswizzle_enabled = true;
+            Settings::values.gpu_unswizzle_texture_size = Settings::GpuUnswizzleSize::Large;
+            Settings::values.gpu_unswizzle_stream_size = Settings::GpuUnswizzle::High;
+            Settings::values.gpu_unswizzle_chunk_size = Settings::GpuUnswizzleChunk::High;
+            break;
         default:
             break;
     }
