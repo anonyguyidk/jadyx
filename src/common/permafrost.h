@@ -29,9 +29,9 @@
 // through copies, as it did when untouched pages were merely reserved.
 namespace Common::Permafrost {
 
-constexpr size_t GRANULE_SIZE = 2 * 1024 * 1024;
+constexpr size_t DEFAULT_GRANULE_SIZE = 2 * 1024 * 1024;
 constexpr size_t PAGE_SIZE = 4096;
-constexpr size_t GRANULE_PAGES = GRANULE_SIZE / PAGE_SIZE;
+constexpr size_t GRANULE_PAGES = DEFAULT_GRANULE_SIZE / PAGE_SIZE;
 
 /// The memory calls of the platform: the console needs the *FromApp entry points.
 struct Platform {

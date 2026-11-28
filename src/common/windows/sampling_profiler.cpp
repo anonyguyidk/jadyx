@@ -358,7 +358,11 @@ private:
             ThreadEntry& entry = *registry[index];
             entry.capture_backoff = {};
             entry.window_cpu_start = CpuTime100ns(entry.handle);
+#if !defined(YUZU_UWP_APPCONTAINER) && !(defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
             QueryThreadCycleTime(entry.handle, &entry.last_cycles);
+#else
+            entry.last_cycles = 0;
+#endif
         }
         threads.clear();
         for (const auto& entry : registry) {
@@ -410,7 +414,11 @@ private:
                 continue;
             }
             ULONG64 cycles{};
+#if defined(YUZU_UWP_APPCONTAINER) || (defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
+            entry.dead = true;
+#else
             if (!QueryThreadCycleTime(entry.handle, &cycles)) {
+#endif
                 entry.dead = true;
                 continue;
             }
@@ -426,7 +434,11 @@ private:
             entry.waiting_ticks = 0;
             Sample(index, entry, !ran, weight, false);
             // Without the suspension's own cycles, or a blocked thread would look running.
+#if !defined(YUZU_UWP_APPCONTAINER) && !(defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
             QueryThreadCycleTime(entry.handle, &entry.last_cycles);
+#else
+            entry.last_cycles = cycles;
+#endif
         }
     }
 

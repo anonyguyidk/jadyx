@@ -2153,7 +2153,7 @@ size_t ReleaseRuns(u8* span, const std::bitset<SPAN_PAGES>& candidates) {
     std::scoped_lock hold{g_backing_decommit_mutex};
     // A granule Permafrost moved is its own: on probation its pages are no-access, and a read
     // back fills them outside this mutex. A resident one stays so while the mutex is held.
-    for (size_t granule = 0; granule < SPAN_SIZE; granule += Permafrost::GRANULE_SIZE) {
+    for (size_t granule = 0; granule < SPAN_SIZE; granule += Permafrost::DEFAULT_GRANULE_SIZE) {
         if (!Permafrost::IsResident(span + granule)) {
             return 0;
         }
@@ -2330,12 +2330,12 @@ std::optional<DramRegion> QueryDramRegion(const void* host) {
     if (result.untouched && Permafrost::Active()) {
         // Reserved pages of a granule on disk hold data: the run stops at the first such granule,
         // and one that starts in it is not untouched.
-        const u8* const granule =
-            base + Common::AlignDown(static_cast<size_t>(address - base), Permafrost::GRANULE_SIZE);
+            const u8* const granule =
+                base + Common::AlignDown(static_cast<size_t>(address - base), Permafrost::DEFAULT_GRANULE_SIZE);
         result.begin = (std::max)(result.begin, granule);
         result.end = Permafrost::ClipUntouched(result.begin, result.end);
         if (result.end == result.begin) {
-            result.end = (std::min)(granule + Permafrost::GRANULE_SIZE, base + size);
+            result.end = (std::min)(granule + Permafrost::DEFAULT_GRANULE_SIZE, base + size);
             result.untouched = false;
         }
     }
@@ -2367,7 +2367,7 @@ std::optional<GuestZeroCensus> CensusGuestZeroMemory() {
     }
     // One granule at a time under the decommit mutex: no clear decommits a page and no swap step
     // moves the granule while it is read. A granule the swap holds is left out.
-    return CensusZeroPages(base, size, Permafrost::GRANULE_SIZE, [](const u8* granule, auto&& count) {
+    return CensusZeroPages(base, size, Permafrost::DEFAULT_GRANULE_SIZE, [](const u8* granule, auto&& count) {
         std::scoped_lock hold{g_backing_decommit_mutex};
         if (!Permafrost::IsResident(granule)) {
             return false;

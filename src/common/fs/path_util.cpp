@@ -21,6 +21,7 @@
 
 #ifdef _WIN32
 #include <shlobj.h> // Used in GetExeDirectory()
+#include <libloaderapi.h> // Declares GetModuleFileNameW
 #if defined(YUZU_UWP_APPCONTAINER)
 #include <winrt/Windows.Storage.h> // App-local LocalFolder for the Xbox UWP/AppContainer
 #endif
@@ -129,8 +130,6 @@ public:
                             winrt::Windows::Storage::ApplicationData::Current().LocalFolder().Path())) /
                         "jadyx";
         } catch (...) {
-            OutputDebugStringW(L"[jadyx] path_util: ApplicationData.LocalFolder() threw; "
-                               L"falling back to exe dir\n");
             eden_path = GetExeDirectory() / PORTABLE_DIR;
         }
         eden_path_cache = eden_path / CACHE_DIR;

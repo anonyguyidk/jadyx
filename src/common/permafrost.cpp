@@ -479,7 +479,7 @@ bool ReadBack(Engine& e, Granule& g, u8* begin, size_t first_chunk, size_t last_
     }
     ReleaseReadBuffer(e, buffer_index);
     g_reads[record % READ_RECORDS] = ReadRecord{
-        .granule = static_cast<u32>((begin - e.base) / GRANULE_SIZE),
+        .granule = static_cast<u32>((begin - e.base) / GRANULE_SIZE()),
         .first = static_cast<u16>(first),
         .last = static_cast<u16>(last),
         .thread = GetCurrentThreadId(),
@@ -986,12 +986,12 @@ bool Init(u8* base, size_t size, const Platform& platform, const Config& config)
                           &params);
     bool ok = e->file != INVALID_HANDLE_VALUE;
     for (size_t i = 0; ok && i < READ_BUFFERS; ++i) {
-        e->read_buffers[i] = static_cast<u8*>(platform.allocate(GRANULE_SIZE));
+        e->read_buffers[i] = static_cast<u8*>(platform.allocate(GRANULE_SIZE()));
         e->read_events[i] = NewEvent();
         ok = e->read_buffers[i] != nullptr && e->read_events[i] != nullptr;
     }
     for (size_t i = 0; ok && i < e->writer_count; ++i) {
-        e->staging[i] = static_cast<u8*>(platform.allocate(GRANULE_SIZE));
+        e->staging[i] = static_cast<u8*>(platform.allocate(GRANULE_SIZE()));
         e->write_events[i] = NewEvent();
         ok = e->staging[i] != nullptr && e->write_events[i] != nullptr;
     }
@@ -1536,7 +1536,7 @@ std::string Describe(bool since_last) {
         "%llu of %llu, %llu write failures, reserve %s (%llu releases); %llu MiB writing, "
         "%llu evictions, refaults %llu quick of %llu, %u shielded, idle %u ms, windows %llu, "
         "prefetch %llu, zero faults %llu, probes %llu hit of %llu, stall %llu ms in all",
-        n(s.swapped_bytes >> 20), n((s.file_slots * GRANULE_SIZE) >> 20), n(s.probation_bytes >> 20),
+        n(s.swapped_bytes >> 20), n((s.file_slots * GRANULE_SIZE()) >> 20), n(s.probation_bytes >> 20),
         n(s.written_bytes >> 20), n(s.zero_bytes >> 20), n(s.read_bytes >> 20), n(s.swap_ins),
         n(s.swap_ins > s.prefetch_reads ? s.swap_in_us / (s.swap_ins - s.prefetch_reads) : 0),
         n(s.swap_in_max_us), n(s.probation_touches), n(s.probation_starts), n(s.write_failures),
