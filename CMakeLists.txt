@@ -299,6 +299,15 @@ endif()
 # perl + nasm at build time (see docs/xbox/uwp_build.md).
 if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     set(DEFAULT_YUZU_USE_BUNDLED_OPENSSL OFF)
+
+    # UWP/AppContainer: suppress C4996 deprecation warnings treated as errors in
+    # externals (getopt, demangle, enet, tz, etc.) — these use desktop CRT/Win32
+    # APIs unavailable in AppContainer but only as deprecated calls.
+    add_compile_definitions(
+        _SILENCE_CXX20_IS_POD_DEPRECATION_WARNING
+        _CRT_SECURE_NO_WARNINGS
+        _WINSOCK_DEPRECATED_NO_WARNINGS
+    )
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
