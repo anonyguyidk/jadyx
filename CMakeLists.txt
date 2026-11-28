@@ -308,12 +308,15 @@ if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
         _CRT_SECURE_NO_WARNINGS
         _WINSOCK_DEPRECATED_NO_WARNINGS
         JADYX_WINDOWS_STORE
-        _M_X64
     )
-    # Force _M_X64 define for MSVC so winnt.h doesn't raise C1189 "No Target Architecture"
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /D_M_X64")
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} /D_M_X64")
     add_compile_options(/wd4146)
+endif()
+
+# Always define _M_X64 for MSVC x64 builds so winnt.h doesn't raise C1189
+# "No Target Architecture" during MSBuild compilation. Use ARCHITECTURE_x86_64
+# instead of CMAKE_SYSTEM_NAME because the vcpkg toolchain may override the latter.
+if (MSVC AND ARCHITECTURE_x86_64)
+    add_compile_definitions(_M_X64)
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
