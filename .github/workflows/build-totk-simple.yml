@@ -44,6 +44,18 @@ jobs:
       - name: Install Vulkan SDK (provides glslangValidator)
         run: choco install vulkan-sdk -y
 
+      - name: Add Vulkan SDK to PATH
+        run: |
+          $vulkanDir = Get-ChildItem -Path 'C:\VulkanSDK' | Sort-Object -Descending | Select-Object -First 1
+          if ($vulkanDir) {
+            $binPath = Join-Path $vulkanDir.FullName 'Bin'
+            Write-Host "Adding Vulkan SDK Bin to PATH: $binPath"
+            "$binPath" >> $env:GITHUB_PATH
+          } else {
+            Write-Error 'VulkanSDK directory not found'
+          }
+        shell: pwsh
+
       - name: Install UWP workload
         run: |
           $vsInstallerPaths = @(
