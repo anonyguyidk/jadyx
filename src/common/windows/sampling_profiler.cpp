@@ -309,13 +309,6 @@ private:
     u64 max_suspended_ns{};
     u64 suspensions{};
     u64 dropped_samples{};
-    std::vector<StackRecord> stacks;
-    std::unordered_map<u64, size_t> stack_index;
-    std::vector<DWORD64> frame_pool;
-    std::map<std::tuple<u32, u64, u64>, u64> thunk_samples; // thread, top two stack words
-    std::map<u64, u64> thunk_rips; // offset into the thunks: samples
-    std::unordered_map<DWORD64, std::string> module_names;
-
     struct StackRecord {
         u32 thread;
         bool waiting;
@@ -324,6 +317,13 @@ private:
         u64 count;
         bool stalled;
     };
+
+    std::vector<StackRecord> stacks;
+    std::unordered_map<u64, size_t> stack_index;
+    std::vector<DWORD64> frame_pool;
+    std::map<std::tuple<u32, u64, u64>, u64> thunk_samples; // thread, top two stack words
+    std::map<u64, u64> thunk_rips; // offset into the thunks: samples
+    std::unordered_map<DWORD64, std::string> module_names;
 
     void Run() {
         if (auto* set_description = reinterpret_cast<decltype(&SetThreadDescription)>(
@@ -833,14 +833,12 @@ private:
     u64 max_suspended_ns{};
     u64 suspensions{};
     u64 dropped_samples{};
-    std::vector<StackRecord> stacks;
     std::unordered_map<u64, size_t> stack_index;
     std::vector<DWORD64> frame_pool;
     std::map<std::tuple<u32, u64, u64>, u64> thunk_samples; // thread, top two stack words
     std::map<u64, u64> thunk_rips; // offset into the thunks: samples
     std::unordered_map<DWORD64, std::string> module_names;
 };
-
 std::mutex sampler_mutex;
 std::unique_ptr<Sampler> sampler;
 
