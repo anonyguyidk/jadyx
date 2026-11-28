@@ -309,6 +309,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
         _WINSOCK_DEPRECATED_NO_WARNINGS
         JADYX_WINDOWS_STORE
     )
+    add_compile_options(/wd4146)
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
