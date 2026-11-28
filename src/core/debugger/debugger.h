@@ -15,6 +15,21 @@ struct DebugWatchpoint;
 namespace Core {
 class System;
 
+#ifdef JADYX_WINDOWS_STORE
+// WindowsStore/UWP doesn't support Boost.Process (uses desktop-only Win32 APIs).
+// Debugger is a no-op stub on this platform.
+class Debugger {
+public:
+    explicit Debugger(Core::System& system, u16 server_port) {}
+    ~Debugger() {}
+
+    bool NotifyThreadStopped(Kernel::KThread* thread) { return false; }
+    void NotifyShutdown() {}
+    bool NotifyThreadWatchpoint(Kernel::KThread* thread, const Kernel::DebugWatchpoint& watch) { return false; }
+
+private:
+};
+#else
 class DebuggerImpl;
 
 class Debugger {
@@ -49,4 +64,5 @@ public:
 private:
     std::unique_ptr<DebuggerImpl> impl;
 };
+#endif
 } // namespace Core

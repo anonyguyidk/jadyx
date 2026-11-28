@@ -8,6 +8,7 @@
 #include <utility>
 #include <type_traits>
 
+#ifndef JADYX_WINDOWS_STORE
 #include <boost/asio.hpp>
 #include <boost/version.hpp>
 #if BOOST_VERSION > 108400 && (!defined(_WINDOWS) && !defined(__ANDROID__)) || defined(YUZU_BOOST_v1)
@@ -17,6 +18,7 @@
 #include <boost/process/v1/async_pipe.hpp>
 #else
 #include <boost/process/async_pipe.hpp>
+#endif
 #endif
 
 #include "common/logging.h"
@@ -30,6 +32,7 @@
 #include "core/hle/kernel/k_process.h"
 #include "core/hle/kernel/k_scheduler.h"
 
+#ifndef JADYX_WINDOWS_STORE
 template <typename Readable, typename Buffer, typename Callback>
 static void AsyncReceiveInto(Readable& r, Buffer& buffer, Callback&& c) {
     static_assert(std::is_trivial_v<Buffer>);
@@ -400,3 +403,5 @@ void Debugger::NotifyShutdown() {
 }
 
 } // namespace Core
+
+#endif // JADYX_WINDOWS_STORE

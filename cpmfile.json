@@ -10,12 +10,10 @@
         "find_args": "CONFIG OPTIONAL_COMPONENTS headers context system fiber",
         "hash": "681d97be4386767662e230b2e7c9754d45e709cc5db4e747c23c27d1f5b0e87770bdf19b0bc44dcb0e8349324887bbb8fffb432098f4d0ce74a5043021a90afc",
         "min_version": "1.57",
-        "options": [
-            "BOOST_PROCESS_USE_STD_FS ON"
-        ],
         "package": "Boost",
         "patches": [
-            "0001-skip-filesystem-on-uwp.patch"
+            "0001-skip-filesystem-on-uwp.patch",
+            "0002-skip-process-on-uwp.patch"
         ],
         "repo": "eden-emulator/ext-boost",
         "version": "1.92.0"

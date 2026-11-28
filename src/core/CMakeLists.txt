@@ -1254,7 +1254,13 @@ if (MSVC)
 endif()
 
 if (BOOST_NO_HEADERS)
-    target_link_libraries(core PUBLIC Boost::container Boost::heap Boost::asio Boost::process Boost::crc)
+    if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+        # Boost.Process uses desktop-only Win32 APIs unavailable on UWP;
+        # debugger.cpp guards its usage with the same condition.
+        target_link_libraries(core PUBLIC Boost::container Boost::heap Boost::asio Boost::crc)
+    else()
+        target_link_libraries(core PUBLIC Boost::container Boost::heap Boost::asio Boost::process Boost::crc)
+    endif()
 else()
     target_link_libraries(core PUBLIC Boost::headers)
 endif()

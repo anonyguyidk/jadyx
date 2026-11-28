@@ -1,0 +1,11 @@
+diff --git a/libs/process/CMakeLists.txt b/libs/process/CMakeLists.txt
+--- a/libs/process/CMakeLists.txt
++++ b/libs/process/CMakeLists.txt
+@@ -4,6 +4,10 @@
+ # https://www.boost.org/LICENSE_1_0.txt
+ 
++if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
++  return()
++endif()
++
+ cmake_minimum_required(VERSION 3.8...3.31)
