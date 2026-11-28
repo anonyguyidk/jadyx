@@ -21,6 +21,7 @@ on:
 env:
   BUILD_DIR: build-uwp-totk
   OUT_DIR: build-uwp-totk/package
+  JADYX_VERSION: ${{ github.event.inputs.version || '0.4.4.4' }}
 
 jobs:
   build:
@@ -34,8 +35,16 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup MSBuild
+      - name: Setup Visual Studio 2022
         uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '17.0'
+          vs-prerelease: false
+
+      - name: Install UWP workload
+        run: |
+          vs_installer.exe --quiet --wait --norestart --add Microsoft.VisualStudio.Workload.Universal --includeRecommended
+        shell: pwsh
 
       - name: Configure CMake (UWP x64)
         run: |
@@ -47,9 +56,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release `
             -DJADYX_PACKAGE_NAME=JadyxTotK `
             -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" `
-            -DJADYX_VERSION=${{ github.event.inputs.version || '0.4.4.4' }} `
-            -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+            -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
         shell: pwsh
 
       - name: Build
@@ -79,7 +86,7 @@ jobs:
             -OutDir ${{ env.OUT_DIR }} `
             -PublisherCN "CN=JadyxDev" `
             -SpirvToDxil ${{ env.OUT_DIR }}\spirv_to_dxil.dll `
-            -Version ${{ github.event.inputs.version || '0.4.4.4' }} `
+            -Version ${{ env.JADYX_VERSION }} `
             -BootCfg @(
               "texture_cap_mib=600",
               "texture_cap_line_mib=600",
