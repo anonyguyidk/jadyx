@@ -72,7 +72,7 @@ jobs:
 
       - name: Configure CMake (UWP x64)
         run: |
-          cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 18 2026" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
+          cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 18 2026" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION="10.0" -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
         shell: pwsh
 
       - name: Build
@@ -102,7 +102,7 @@ jobs:
             -OutDir ${{ env.OUT_DIR }} `
             -PublisherCN "CN=JadyxDev" `
             -SpirvToDxil ${{ env.OUT_DIR }}\spirv_to_dxil.dll `
-            -Version ${{ env.JADYX_VERSION }} `
+            -Version "${{ env.JADYX_VERSION }}" `
             -BootCfg @(
               "texture_cap_mib=600",
               "texture_cap_line_mib=600",
