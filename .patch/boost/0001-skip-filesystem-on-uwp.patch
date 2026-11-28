@@ -1,12 +1,13 @@
 diff --git a/libs/filesystem/CMakeLists.txt b/libs/filesystem/CMakeLists.txt
-index 0000000..0000000 100644
 --- a/libs/filesystem/CMakeLists.txt
 +++ b/libs/filesystem/CMakeLists.txt
-@@ -1,3 +1,5 @@
+@@ -54,6 +54,10 @@ unset(CMAKE_REQUIRED_LIBRARIES)
+ unset(CMAKE_REQUIRED_INCLUDES)
+ 
 +if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 +  return()
 +endif()
 +
- # The Boost Filesystem library provides facilities to perform operations on file
- # systems and their components, such as paths, regular files, and directories.
- #
+ set(BOOST_FILESYSTEM_SOURCES
+     src/codecvt_error_category.cpp
+     src/exception.cpp
