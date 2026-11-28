@@ -308,7 +308,7 @@ endif()
 
 # Ensure _M_X64 is defined so winnt.h doesn't raise C1189 "No Target Architecture"
 if (MSVC AND ARCHITECTURE_x86_64)
-    target_compile_definitions(common PRIVATE _M_X64)
+    target_compile_options(common PRIVATE /D_M_X64)
 endif()
 
 if(ANDROID)

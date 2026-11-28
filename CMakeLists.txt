@@ -316,7 +316,7 @@ endif()
 # "No Target Architecture" during MSBuild compilation. Use ARCHITECTURE_x86_64
 # instead of CMAKE_SYSTEM_NAME because the vcpkg toolchain may override the latter.
 if (MSVC AND ARCHITECTURE_x86_64)
-    add_compile_definitions(_M_X64)
+    add_compile_options(/D_M_X64)
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
