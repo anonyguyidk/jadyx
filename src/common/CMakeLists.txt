@@ -304,6 +304,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     # path_util.cpp resolves the user dir to the app's ApplicationData LocalFolder via
     # C++/WinRT (Windows.Storage); WindowsApp.lib provides the WinRT activation runtime.
     target_link_libraries(common PRIVATE WindowsApp.lib)
+    # Ensure _M_X64 is defined so winnt.h doesn't raise C1189 "No Target Architecture"
+    target_compile_definitions(common PRIVATE _M_X64)
 endif()
 
 if(ANDROID)
