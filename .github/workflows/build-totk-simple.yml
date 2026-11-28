@@ -37,47 +37,6 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
-      - name: Setup vcpkg (use pre-installed)
-        run: |
-          # Windows runners have vcpkg at C:\vcpkg
-          if (Test-Path "C:\vcpkg") {
-            Write-Host "Using pre-installed vcpkg at C:\vcpkg"
-            echo "VCPKG_ROOT=C:\vcpkg" >> $env:GITHUB_ENV
-          } elseif (Test-Path "${{ github.workspace }}\vcpkg") {
-            Write-Host "Using workspace vcpkg"
-            echo "VCPKG_ROOT=${{ github.workspace }}\vcpkg" >> $env:GITHUB_ENV
-          } else {
-            Write-Host "Bootstrapping vcpkg..."
-            git clone https://github.com/microsoft/vcpkg.git ${{ github.workspace }}\vcpkg
-            cd ${{ github.workspace }}\vcpkg
-            ./bootstrap-vcpkg.bat
-            echo "VCPKG_ROOT=${{ github.workspace }}\vcpkg" >> $env:GITHUB_ENV
-          }
-        shell: pwsh
-
-      - name: Install vcpkg dependencies
-        run: |
-          $vcpkg = "$env:VCPKG_ROOT\vcpkg.exe"
-          & $vcpkg install \
-            eigen3 \
-            fmt \
-            spdlog \
-            zydis \
-            capstone \
-            dxc \
-            spirv-tools \
-            spirv-cross \
-            vulkan-headers \
-            vulkan-loader \
-            lz4 \
-            zstd \
-            openssl \
-            sqlite3 \
-            ffmpeg \
-            libyuv \
-            :x64-windows-static-md
-        shell: pwsh
-
       - name: Configure CMake (UWP x64)
         run: |
           cmake -B ${{ env.BUILD_DIR }} -S . `
@@ -89,7 +48,7 @@ jobs:
             -DJADYX_PACKAGE_NAME=JadyxTotK `
             -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" `
             -DJADYX_VERSION=${{ github.event.inputs.version || '0.4.4.4' }} `
-            -DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake `
+            -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake `
             -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
         shell: pwsh
 
