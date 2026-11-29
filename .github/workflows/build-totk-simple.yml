@@ -85,9 +85,6 @@ jobs:
           }
         shell: pwsh
 
-      - name: Clear CPM cache (force fresh Boost download without filesystem)
-        run: Remove-Item -Recurse -Force .cache/cpm -ErrorAction SilentlyContinue
-
       - name: Cache CPM dependencies
         uses: actions/cache@v4
         with:

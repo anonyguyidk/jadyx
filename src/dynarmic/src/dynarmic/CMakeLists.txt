@@ -399,7 +399,7 @@ target_compile_options(dynarmic PRIVATE ${DYNARMIC_CXX_FLAGS})
 target_link_libraries(dynarmic PUBLIC fmt::fmt common)
 
 if (BOOST_NO_HEADERS)
-    target_link_libraries(dynarmic PRIVATE Boost::icl Boost::pool)
+    target_link_libraries(dynarmic PRIVATE Boost::icl Boost::pool Boost::variant)
 else()
     target_link_libraries(dynarmic PRIVATE Boost::headers)
 endif()
