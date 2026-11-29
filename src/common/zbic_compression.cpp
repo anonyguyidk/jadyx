@@ -18,7 +18,17 @@
 
 #include "zstd.h"
 #define g_ZSTD_threading_useless_symbol g_ZSTD_zbic_threading_useless_symbol
+#if defined(_MSC_VER)
+// The amalgamation defines many public entry points as static, but this wrapper only uses
+// decompression. Visual Studio emits the directory-level /we4505 after this source's /wd4505,
+// so suppress the unused-function warnings locally instead of changing the global policy.
+#pragma warning(push)
+#pragma warning(disable : 4505 5245)
+#endif
 #include "zstd.c"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 #undef g_ZSTD_threading_useless_symbol
 
 namespace Common::Compression {
