@@ -10,6 +10,14 @@
 #include <sstream>
 #include "common/container/unordered_map.h"
 
+#ifdef _WIN32
+// Ensure _M_X64 is defined before any Windows headers to avoid
+// winnt.h(169,1): error C1189: #error: "No Target Architecture"
+#ifndef _M_X64
+#define _M_X64
+#endif
+#endif
+
 #include "common/assert.h"
 #include "common/fs/fs.h"
 #ifdef __ANDROID__
