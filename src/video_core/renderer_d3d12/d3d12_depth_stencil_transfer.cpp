@@ -160,7 +160,6 @@ void Image::UploadDepthStencil(ID3D12Resource* buffer, size_t base_offset,
                                std::span<const BufferImageCopy> copies) {
     BlitImageHelper* const helper = runtime->blit_helper;
     const DepthStencilLayout guest_layout = *GuestDepthStencilLayout(info.format);
-    ID3D12Device* const device = runtime->device.Get();
     // The pack shader reads the staging memory directly: UPLOAD buffers already are readable,
     // the buffer cache's DEFAULT ones rest in COMMON.
     const bool source_default = HeapType(buffer) == D3D12_HEAP_TYPE_DEFAULT;
@@ -245,7 +244,6 @@ void Image::DownloadDepthStencil(std::span<ID3D12Resource*> buffers, std::span<s
     BlitImageHelper* const helper = runtime->blit_helper;
     const DepthStencilLayout guest_layout = *GuestDepthStencilLayout(info.format);
     const u32 texel_bytes = VideoCore::Surface::BytesPerBlock(format.copy_format);
-    ID3D12Device* const device = runtime->device.Get();
     bool copied = false;
     for (const auto& copy : copies) {
         const CopyLayout layout = Layout(copy);
@@ -335,7 +333,6 @@ ID3D12Resource* TextureCacheRuntime::DepthCopyScratch(u32 index, u64 size) {
 }
 
 void Image::CopyDepthStencilFrom(Image& src, std::span<const ImageCopy> copies) {
-    ID3D12Device* const device = runtime->device.Get();
     for (const auto& copy : copies) {
         const PlaneFootprints src_footprints = src.Footprints(copy.src_subresource.base_level);
         const PlaneFootprints dst_footprints = Footprints(copy.dst_subresource.base_level);

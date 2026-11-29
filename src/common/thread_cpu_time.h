@@ -50,11 +50,14 @@ inline void CloseThreadHandle(void* handle) {
 /// Processor cycles the thread has run, in the units of the time stamp counter: exact per
 /// frame, unlike GetThreadTimes. Zero when unknown.
 inline u64 ThreadCycles(void* handle) {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(JADYX_WINDOWS_STORE) && !defined(YUZU_UWP_APPCONTAINER) &&     \
+    !(defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
     ULONG64 cycles{};
     if (handle != nullptr && QueryThreadCycleTime(static_cast<HANDLE>(handle), &cycles)) {
         return cycles;
     }
+#else
+    (void)handle;
 #endif
     return 0;
 }
