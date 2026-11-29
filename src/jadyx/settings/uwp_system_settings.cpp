@@ -97,7 +97,7 @@ SystemSettings LoadSystemSettings() {
         if (values.HasKey(ExternalContentDirsKey)) {
             const auto array = winrt::unbox_value<winrt::Windows::Foundation::Collections::IVectorView<winrt::hstring>>(values.Lookup(ExternalContentDirsKey));
             for (const auto& hstr : array) {
-                settings.external_content_dirs.push_back(hstr.c_str());
+                settings.external_content_dirs.push_back(winrt::to_string(hstr));
             }
         }
     } catch (...) { /* Missing or invalid values keep following the system. */ }

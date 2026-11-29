@@ -40,6 +40,10 @@ struct GuestSwapSettings {
     bool prefetch{true};
     bool pause_fill{true};
     bool pause_hosts{true};
+    u32 granule_pages{64};
+    u32 chunk_pages{16};
+    u32 base_window{2};
+    u32 prefetch_window{8};
 };
 void ConfigureGuestSwap(const GuestSwapSettings& settings);
 /// Whether the backing in use writes cold memory out.

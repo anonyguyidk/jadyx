@@ -21,6 +21,11 @@ include(UseLTO)
 include(FasterLinker)
 include(UseCcache)
 include(CMakeDependentOption)
+# The desktop test executables use the desktop CRT and are not Store apps. Keep the usual
+# default everywhere else, while still allowing an explicit -DBUILD_TESTING=ON override.
+if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    option(BUILD_TESTING "Build the testing tree." OFF)
+endif()
 include(CTest)
 include(CPMUtil)
 

@@ -419,7 +419,6 @@ const Catalog EnglishCatalog = MakeCatalog({
     {Text::ExternalContentDirsHint, L"Add folders where your games are stored (e.g., D:\\DevelopmentFiles\\games)"},
     {Text::ExternalContentDirsNone, L"None"},
     {Text::ExternalContentDirsCount, L"{0} folders"},
-    {Text::ExternalContentDirsHint, L"Add folders where your games are stored (e.g., D:\\DevelopmentFiles\\games)"},
     {Text::GameNeedsUpdate, L"This game needs its update to start. Add the update and try again."},
     {Text::LibraryCacheCleared, L"Library cache cleared."},
     {Text::SystemSaveFailed, L"Couldn't save the settings"},

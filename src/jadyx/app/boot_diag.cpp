@@ -389,6 +389,12 @@ void ApplyProcessMemoryLimit(u32 limit_mib) {
         }
     } catch (...) {
     }
+#if defined(JADYX_WINDOWS_STORE) || defined(YUZU_UWP_APPCONTAINER) ||                         \
+    (defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
+    WriteDiag("memory limit: process jobs are unavailable in the app container; "
+              "the platform limit applies");
+    return;
+#else
     HANDLE job = CreateJobObjectW(nullptr, nullptr);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
@@ -408,6 +414,7 @@ void ApplyProcessMemoryLimit(u32 limit_mib) {
     }
     applied_mib = limit_mib;
     WriteDiag("memory limit: process commit capped at " + std::to_string(limit_mib) + " MiB");
+#endif
 }
 
 // Pulse store gate: ends this process where it stands, as a crash or a power loss would (no
@@ -520,6 +527,10 @@ std::string LargestAllocations() {
 // returning their free pages to the system. Live bytes left after a game are leaked objects; a
 // committed figure far above them is fragmentation.
 std::string HeapReport() {
+#if defined(JADYX_WINDOWS_STORE) || defined(YUZU_UWP_APPCONTAINER) ||                         \
+    (defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
+    return "heap walk unavailable in the app container";
+#else
     std::vector<HANDLE> heaps(64);
     const DWORD count = GetProcessHeaps(static_cast<DWORD>(heaps.size()), heaps.data());
     heaps.resize(std::min<DWORD>(count, static_cast<DWORD>(heaps.size())));
@@ -557,6 +568,7 @@ std::string HeapReport() {
                 std::to_string(sizes[i].second.second >> 10) + "K";
     }
     return text;
+#endif
 }
 
 // The title's memory budget as the OS enforces it: Microsoft documents Game-mode UWP titles as capped

@@ -649,6 +649,10 @@ public:
             .prefetch = settings.prefetch,
             .pause_fill = settings.pause_fill,
             .pause_hosts = settings.pause_hosts,
+            .granule_pages = settings.granule_pages,
+            .chunk_pages = settings.chunk_pages,
+            .base_window = settings.base_window,
+            .prefetch_window = settings.prefetch_window,
         };
         if (Permafrost::Init(backing_base, backing_size, platform, config)) {
             LOG_INFO(HW_Memory,
