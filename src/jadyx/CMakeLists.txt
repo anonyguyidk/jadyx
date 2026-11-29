@@ -368,10 +368,24 @@ if (MSVC)
         target_link_options(jadyx PRIVATE "/DELAYLOAD:${_dl}")
     endforeach()
     # delayimp.lib (the /DELAYLOAD helper) ships only in the desktop lib dir, not the Store-CRT LIB
-    # path the uwp env points at, so reference it by full path via vcvars' VCToolsInstallDir.
-    if (DEFINED ENV{VCToolsInstallDir})
-        target_link_libraries(jadyx PRIVATE "$ENV{VCToolsInstallDir}lib/x64/delayimp.lib")
+    # path the uwp env points at, so reference it by full path. CI invokes CMake directly rather
+    # than from vcvars, so VCToolsInstallDir is not guaranteed to exist in the environment. In
+    # that case, cl.exe has the stable layout <toolset>/bin/Host<arch>/<arch>/cl.exe.
+    if (DEFINED ENV{VCToolsInstallDir} AND NOT "$ENV{VCToolsInstallDir}" STREQUAL "")
+        set(_delayimp_lib "$ENV{VCToolsInstallDir}lib/x64/delayimp.lib")
     else()
-        target_link_libraries(jadyx PRIVATE delayimp.lib)
+        get_filename_component(_msvc_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        get_filename_component(_msvc_host_dir "${_msvc_compiler_dir}" DIRECTORY)
+        get_filename_component(_msvc_bin_dir "${_msvc_host_dir}" DIRECTORY)
+        get_filename_component(_msvc_toolset_dir "${_msvc_bin_dir}" DIRECTORY)
+        set(_delayimp_lib "${_msvc_toolset_dir}/lib/x64/delayimp.lib")
     endif()
+    string(REPLACE "\\" "/" _delayimp_lib "${_delayimp_lib}")
+    if (NOT EXISTS "${_delayimp_lib}")
+        message(FATAL_ERROR
+            "jadyx: /DELAYLOAD requires the MSVC x64 delay-load helper, but it was not found at "
+            "${_delayimp_lib}. Install Microsoft.VisualStudio.Component.VC.Tools.x86.x64 or set "
+            "VCToolsInstallDir to the selected VC/Tools/MSVC/<version> directory.")
+    endif()
+    target_link_libraries(jadyx PRIVATE "${_delayimp_lib}")
 endif()
