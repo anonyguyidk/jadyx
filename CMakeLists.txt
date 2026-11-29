@@ -315,10 +315,12 @@ endif()
 # Always define _M_X64 for MSVC x64 builds so winnt.h doesn't raise C1189
 # "No Target Architecture" during MSBuild compilation. Use ARCHITECTURE_x86_64
 # instead of CMAKE_SYSTEM_NAME because the vcpkg toolchain may override the latter.
+# Use add_compile_definitions (/D_M_X64) instead of /FI force-include: /FI does not
+# reliably reach cl.exe through the VS generator (MASM A4018 warning proves it), so
+# winnt.h can still be included before _M_X64 is defined. /D on the cl command line
+# guarantees _M_X64 exists before any #include <windows.h> in every translation unit.
 if (MSVC AND ARCHITECTURE_x86_64)
-    # Force-include arch_force.h which defines _M_X64; /FI passes through the VS
-    # generator as AdditionalOptions where compile definitions may be dropped.
-    add_compile_options(/FI"${CMAKE_CURRENT_SOURCE_DIR}/src/common/arch_force.h")
+    add_compile_definitions(_M_X64)
 endif()
 
 option(YUZU_USE_BUNDLED_OPENSSL "Download bundled OpenSSL build" ${DEFAULT_YUZU_USE_BUNDLED_OPENSSL})
@@ -414,8 +416,9 @@ if (MSVC AND ARCHITECTURE_x86_64 AND CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
         add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/arch:AVX2>)
     endif()
     # Ensure _M_X64 is defined for UWP/WindowsStore x64 builds so winnt.h doesn't
-    # raise C1189 "No Target Architecture" during MSBuild compilation.
-    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/FI"${CMAKE_CURRENT_SOURCE_DIR}/src/common/arch_force.h">)
+    # raise C1189 "No Target Architecture" during MSBuild compilation. Use
+    # add_compile_definitions (/D_M_X64) instead of /FI force-include.
+    add_compile_definitions($<$<COMPILE_LANGUAGE:C,CXX>:_M_X64>)
 endif()
 
 # Configure C++ standard

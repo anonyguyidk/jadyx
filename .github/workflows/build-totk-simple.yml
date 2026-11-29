@@ -88,6 +88,22 @@ jobs:
       - name: Clear CPM cache (force fresh Boost download without filesystem)
         run: Remove-Item -Recurse -Force .cache/cpm -ErrorAction SilentlyContinue
 
+      - name: Cache CPM dependencies
+        uses: actions/cache@v4
+        with:
+          path: .cache/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake') }}
+          restore-keys: |
+            cpm-${{ runner.os }}-
+
+      - name: Cache UWP build directory
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BUILD_DIR }}
+          key: build-uwp-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake', '**/*.cpp', '**/*.h') }}
+          restore-keys: |
+            build-uwp-${{ runner.os }}-
+
       - name: Configure CMake (UWP x64)
         run: |
           cmake -B ${{ env.BUILD_DIR }} -S . -G "Visual Studio 18 2026" -A x64 -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION="10.0" -DCMAKE_BUILD_TYPE=Release -DJADYX_PACKAGE_NAME=JadyxTotK -DJADYX_DISPLAY_NAME="Jadyx (TotK Optimized)" -DJADYX_VERSION="${{ env.JADYX_VERSION }}"
