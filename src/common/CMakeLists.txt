@@ -308,9 +308,11 @@ endif()
 
 # Ensure _M_X64 is defined so winnt.h doesn't raise C1189 "No Target Architecture"
 if (MSVC AND ARCHITECTURE_x86_64)
-    # Force-include arch_force.h which defines _M_X64; /FI passes through the VS
-    # generator as AdditionalOptions where compile definitions may be dropped.
-    target_compile_options(common PRIVATE /FI"${CMAKE_CURRENT_SOURCE_DIR}/arch_force.h")
+    # Use add_compile_definitions (/D_M_X64) instead of /FI force-include: /FI does not
+    # reliably reach cl.exe through the VS generator (MASM A4018 warning proves it), so
+    # winnt.h can still be included before _M_X64 is defined. /D on the cl command line
+    # guarantees _M_X64 exists before any #include <windows.h> in every translation unit.
+    target_compile_definitions(common PRIVATE _M_X64)
 endif()
 
 if(ANDROID)
