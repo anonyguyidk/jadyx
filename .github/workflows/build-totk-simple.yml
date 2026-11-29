@@ -22,6 +22,8 @@ env:
   BUILD_DIR: build-uwp-totk
   OUT_DIR: build-uwp-totk/package
   JADYX_VERSION: ${{ github.event.inputs.version || '0.4.4.4' }}
+  VULKAN_SDK_VERSION: '1.4.363.1'
+  VULKAN_SDK_SHA256: 'c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a'
 
 jobs:
   build:
@@ -41,20 +43,60 @@ jobs:
           vs-version: '18.0'
           vs-prerelease: false
 
-      - name: Install Vulkan SDK (provides glslangValidator)
-        run: choco install vulkan-sdk -y
+      - name: Cache Vulkan SDK
+        uses: actions/cache@v4
+        with:
+          path: C:\VulkanSDK\${{ env.VULKAN_SDK_VERSION }}
+          key: vulkan-sdk-${{ env.VULKAN_SDK_VERSION }}-${{ runner.os }}-x64
 
-      - name: Add Vulkan SDK to PATH
-        run: |
-          $vulkanDir = Get-ChildItem -Path 'C:\VulkanSDK' | Sort-Object -Descending | Select-Object -First 1
-          if ($vulkanDir) {
-            $binPath = Join-Path $vulkanDir.FullName 'Bin'
-            Write-Host "Adding Vulkan SDK Bin to PATH: $binPath"
-            "$binPath" >> $env:GITHUB_PATH
-          } else {
-            Write-Error 'VulkanSDK directory not found'
-          }
+      - name: Install and verify Vulkan SDK (provides glslangValidator)
         shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $sdkVersion = $env:VULKAN_SDK_VERSION
+          $installDir = Join-Path 'C:\VulkanSDK' $sdkVersion
+          $binPath = Join-Path $installDir 'Bin'
+          $validator = Join-Path $binPath 'glslangValidator.exe'
+          if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) {
+            $url = "https://sdk.lunarg.com/sdk/download/$sdkVersion/windows/vulkansdk-windows-X64-$sdkVersion.exe"
+            $installer = Join-Path $env:RUNNER_TEMP "vulkansdk-windows-X64-$sdkVersion.exe"
+            $downloaded = $false
+            foreach ($attempt in 1..3) {
+              try {
+                Write-Host "Downloading Vulkan SDK $sdkVersion (attempt $attempt of 3)"
+                Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+                $actual = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLowerInvariant()
+                if ($actual -ne $env:VULKAN_SDK_SHA256.ToLowerInvariant()) {
+                  throw "Vulkan SDK installer hash mismatch: $actual"
+                }
+                $downloaded = $true
+                break
+              } catch {
+                Write-Warning "Vulkan SDK download/verification failed: $($_.Exception.Message)"
+                if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+              }
+            }
+            if (-not $downloaded) { throw "Vulkan SDK download failed after three attempts." }
+            $installerArgs = @(
+              "install",
+              "--accept-licenses",
+              "--confirm-command",
+              "--accept-messages",
+              "--root=$installDir"
+            )
+            $process = Start-Process -FilePath $installer -ArgumentList $installerArgs -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Vulkan SDK installer exited with code $($process.ExitCode)." }
+          } else {
+            Write-Host "Using cached Vulkan SDK: $installDir"
+          }
+          if (-not (Test-Path -LiteralPath $validator -PathType Leaf)) {
+            throw "glslangValidator.exe not found after Vulkan SDK installation: $validator"
+          }
+          "$binPath" >> $env:GITHUB_PATH
+          "VULKAN_SDK=$installDir" >> $env:GITHUB_ENV
+          & $validator --version
+          if ($LASTEXITCODE -ne 0) { throw "glslangValidator validation failed ($LASTEXITCODE)." }
 
       - name: Install UWP workload
         run: |
@@ -243,7 +285,7 @@ jobs:
 
       - name: Create Release (on tag)
         if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.available == 'true'
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{ env.OUT_DIR }}/jadyx.appx
