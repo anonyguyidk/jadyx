@@ -306,15 +306,6 @@ if (CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     target_link_libraries(common PRIVATE WindowsApp.lib)
 endif()
 
-# Ensure _M_X64 is defined so winnt.h doesn't raise C1189 "No Target Architecture"
-if (MSVC AND ARCHITECTURE_x86_64)
-    # Use add_compile_definitions (/D_M_X64) instead of /FI force-include: /FI does not
-    # reliably reach cl.exe through the VS generator (MASM A4018 warning proves it), so
-    # winnt.h can still be included before _M_X64 is defined. /D on the cl command line
-    # guarantees _M_X64 exists before any #include <windows.h> in every translation unit.
-    target_compile_definitions(common PRIVATE _M_X64)
-endif()
-
 if(ANDROID)
     # For ASharedMemory_create
     target_link_libraries(common PRIVATE android)

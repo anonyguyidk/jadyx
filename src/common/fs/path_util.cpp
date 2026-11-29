@@ -10,14 +10,6 @@
 #include <sstream>
 #include "common/container/unordered_map.h"
 
-#ifdef _WIN32
-// Ensure _M_X64 is defined before any Windows headers to avoid
-// winnt.h(169,1): error C1189: #error: "No Target Architecture"
-#ifndef _M_X64
-#define _M_X64
-#endif
-#endif
-
 #include "common/assert.h"
 #include "common/fs/fs.h"
 #ifdef __ANDROID__
@@ -28,8 +20,8 @@
 #include "common/logging.h"
 
 #ifdef _WIN32
+#include <windows.h> // Sets _AMD64_ before SDK headers; declares GetModuleFileNameW
 #include <shlobj.h> // Used in GetExeDirectory()
-#include <libloaderapi.h> // Declares GetModuleFileNameW
 #if defined(YUZU_UWP_APPCONTAINER)
 #include <winrt/Windows.Storage.h> // App-local LocalFolder for the Xbox UWP/AppContainer
 #endif

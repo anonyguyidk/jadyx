@@ -114,30 +114,56 @@ jobs:
           cmake --build ${{ env.BUILD_DIR }} --config Release --parallel
         shell: pwsh
 
-      - name: Download spirv_to_dxil.dll (from release)
+      - name: Extract spirv_to_dxil.dll from pinned release
         run: |
-          # Download pre-built spirv_to_dxil.dll from Jadyx releases
-          $url = "https://github.com/JulianDr14/jadyx/releases/latest/download/spirv_to_dxil.dll"
+          $ErrorActionPreference = "Stop"
+          $url = "https://github.com/JulianDr14/jadyx/releases/download/v0.4.4.3/Jadyx_0.4.4.3_x64.appx"
+          $expected = "8139742551b726e45e4cbbee85ed99a6cbf0370314e13c6ff8e1644d792e36c1"
+          $appx = Join-Path $env:RUNNER_TEMP "jadyx-shader-runtime.appx"
           $out = "${{ env.OUT_DIR }}\spirv_to_dxil.dll"
-          mkdir "${{ env.OUT_DIR }}" -Force
-          try {
-            Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
-            Write-Host "Downloaded spirv_to_dxil.dll"
-          } catch {
-            Write-Warning "Could not download spirv_to_dxil.dll - renderer will use CPU fallback"
+          [IO.Directory]::CreateDirectory((Split-Path -Parent $out)) | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile $appx -UseBasicParsing
+          $actual = (Get-FileHash -Algorithm SHA256 $appx).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "Pinned shader-runtime APPX hash mismatch: $actual"
           }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead($appx)
+          try {
+            $entry = $archive.GetEntry("spirv_to_dxil.dll")
+            if ($null -eq $entry) { throw "spirv_to_dxil.dll is missing from the pinned release." }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $out, $true)
+          } finally {
+            $archive.Dispose()
+          }
+          Write-Host "Verified shader runtime from Jadyx v0.4.4.3: $actual"
         shell: pwsh
+
+      - name: Prepare optional signing certificate
+        id: signing
+        shell: pwsh
+        env:
+          JADYX_PFX_BASE64: ${{ secrets.JADYX_PFX_BASE64 }}
+          JADYX_PFX_PASSWORD: ${{ secrets.JADYX_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:JADYX_PFX_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:JADYX_PFX_PASSWORD)) {
+            Write-Warning "Signing secrets are absent. The diagnostic artifact will be explicitly unsigned."
+            "available=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            "artifact_suffix=-unsigned" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            return
+          }
+          $base64 = $env:JADYX_PFX_BASE64 -replace '[^A-Za-z0-9+/=]', ''
+          $pfx = Join-Path $env:RUNNER_TEMP "jadyx.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($base64))
+          "available=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "pfx_path=$pfx" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "artifact_suffix=" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Package TotK Optimized UWP
         run: |
-          .\tools\xbox\package-appx.ps1 `
-            -BootNro "boot.nro" `
-            -BuildDir ${{ env.BUILD_DIR }} `
-            -OutDir ${{ env.OUT_DIR }} `
-            -PublisherCN "CN=JadyxDev" `
-            -SpirvToDxil ${{ env.OUT_DIR }}\spirv_to_dxil.dll `
-            -Version "${{ env.JADYX_VERSION }}" `
-            -BootCfg @(
+          $bootConfig = @(
               "texture_cap_mib=600",
               "texture_cap_line_mib=600",
               "jit_cache_mib=96",
@@ -185,7 +211,23 @@ jobs:
               "present_queue=1",
               "bug_tracker=1",
               "log_filter=*:Info HW.GPU:Warning"
-            )
+          )
+          $packageArgs = @{
+            BuildDir = '${{ env.BUILD_DIR }}'
+            OutDir = '${{ env.OUT_DIR }}'
+            PublisherCN = 'CN=JadyxDev'
+            SpirvToDxil = '${{ env.OUT_DIR }}\spirv_to_dxil.dll'
+            Version = '${{ env.JADYX_VERSION }}'
+            Library = $true
+            RequireShaders = $true
+            BootCfg = $bootConfig
+          }
+          if ('${{ steps.signing.outputs.available }}' -eq 'true') {
+            $packageArgs.PfxPath = '${{ steps.signing.outputs.pfx_path }}'
+          } else {
+            $packageArgs.AllowUnsigned = $true
+          }
+          .\tools\xbox\package-appx.ps1 @packageArgs
         shell: pwsh
         env:
           JADYX_PFX_PASSWORD: ${{ secrets.JADYX_PFX_PASSWORD }}
@@ -193,15 +235,17 @@ jobs:
       - name: Upload UWP Package
         uses: actions/upload-artifact@v4
         with:
-          name: jadyx-totk-optimized
+          name: jadyx-totk-optimized${{ steps.signing.outputs.artifact_suffix }}
           path: |
             ${{ env.OUT_DIR }}/jadyx.appx
+            ${{ env.OUT_DIR }}/SIGNING.txt
             ${{ env.OUT_DIR }}/jadyx.cer
             ${{ env.OUT_DIR }}/Microsoft.VCLibs.x64.14.00.appx
           retention-days: 30
+          if-no-files-found: error
 
       - name: Create Release (on tag)
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && steps.signing.outputs.available == 'true'
         uses: softprops/action-gh-release@v1
         with:
           files: |

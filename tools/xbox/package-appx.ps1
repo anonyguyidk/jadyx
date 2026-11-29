@@ -69,8 +69,10 @@ param(
     # keeps its own LocalState (keys, firmware, saves, shaders); the games folder is shared.
     [switch] $Canary,
     # Signing certificate as a PFX file (CI), its password in $env:JADYX_PFX_PASSWORD. Without it
-    # the CurrentUser\My certificate for $PublisherCN is used, or minted.
-    [string] $PfxPath
+    # the CurrentUser\My certificate for $PublisherCN is used. Never mint a replacement signer.
+    [string] $PfxPath,
+    # Explicitly allow an unsigned CI artifact. Never valid with -Release.
+    [switch] $AllowUnsigned
 )
 
 $ErrorActionPreference = "Stop"
@@ -95,6 +97,12 @@ if ($Profile -eq "on") { $BootCfg += 'profile=1' }
 if ($Profile -eq "full") { $BootCfg += 'profile=full' }
 if ($Hunt) { $BootCfg += 'hunt=1' }
 if ($GraphicsCapture) { $BootCfg += 'material_capture_menu=1' }
+if ($AllowUnsigned -and $Release) {
+    throw 'A release must be signed with the distribution certificate; -AllowUnsigned is only for CI diagnostics.'
+}
+if ($AllowUnsigned -and $PfxPath) {
+    throw 'Choose either -PfxPath or -AllowUnsigned, not both.'
+}
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $repo
 
@@ -279,6 +287,7 @@ if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed ($LASTEXITCODE)." }
 # --- 4. sign -----------------------------------------------------------------------------
 $signtool = Find-SdkTool "SignTool.exe"
 $cer = Join-Path $repo "$OutDir\jadyx.cer"
+$signed = $false
 
 # Timestamp servers fail now and then ("could not be reached"): try several RFC 3161 ones before
 # giving up. SignTool's stderr must not end the script while there are servers left to try.
@@ -298,7 +307,14 @@ function Invoke-SignTool([string[]] $signArgs) {
     }
     throw "SignTool failed with every timestamp server."
 }
-if ($PfxPath) {
+if ($AllowUnsigned) {
+    # Do not put another signer's certificate next to an unsigned diagnostic package. In
+    # particular, never mint a self-signed key that would break the updater's pinned signer.
+    Write-Warning 'UNSIGNED CI PACKAGE: compile/package validation only; not an installable update.'
+    [IO.File]::WriteAllText((Join-Path $repo "$OutDir\SIGNING.txt"),
+        "UNSIGNED CI DIAGNOSTIC PACKAGE`r`nNot an installable or distributable update.`r`n" +
+        "Installable packages must be signed with the pinned Jadyx distribution certificate.`r`n")
+} elseif ($PfxPath) {
     # CI: the project's certificate comes from a secret, so every release has the same signer.
     if (-not $env:JADYX_PFX_PASSWORD) { throw "JADYX_PFX_PASSWORD is not set for $PfxPath." }
     $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2(
@@ -308,6 +324,9 @@ if ($PfxPath) {
     }
     Invoke-SignTool @("/f", (Resolve-Path $PfxPath).Path, "/p", $env:JADYX_PFX_PASSWORD)
     [IO.File]::WriteAllBytes($cer, $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Cert))
+    $signed = $true
+    [IO.File]::WriteAllText((Join-Path $repo "$OutDir\SIGNING.txt"),
+        "Signed with $PublisherCN. Verify jadyx.cer against the expected distribution signer before installation.`r`n")
 } else {
     # The updater pins the distribution public key. Never silently mint a different signer.
     $cert = Get-ChildItem Cert:\CurrentUser\My |
@@ -321,6 +340,9 @@ if ($PfxPath) {
 
     # The console must trust the signer: upload this .cer alongside the appx in the Device Portal.
     Export-Certificate -Cert $cert -FilePath $cer -Type CERT | Out-Null
+    $signed = $true
+    [IO.File]::WriteAllText((Join-Path $repo "$OutDir\SIGNING.txt"),
+        "Signed with $PublisherCN. Verify jadyx.cer against the expected distribution signer before installation.`r`n")
 }
 
 # --- 5. the VCLibs framework package ------------------------------------------------------
@@ -345,6 +367,6 @@ if ($vclibs) {
 
 Write-Host ""
 Write-Host "package  : $appx"
-Write-Host "cert     : $cer"
+if ($signed) { Write-Host "cert     : $cer" } else { Write-Host "signature: UNSIGNED (CI diagnostic only)" }
 if ($vclibs) { Write-Host "framework: $vcOut  (upload as a dependency package)" }
 Write-Host "Next: Device Portal https://<xbox-ip>:11443 -> Add -> upload all of the above -> set the app to Game mode."
