@@ -13,11 +13,15 @@
 
 #include <array>
 #include <functional>
-#include <SDL3/SDL_hidapi.h>
 
 #include "common/bit_field.h"
 #include "common/common_funcs.h"
 #include "common/common_types.h"
+
+// HID handles are opaque to the protocol types. Keeping SDL out of this shared header lets the
+// native WindowsStore HID reader reuse JoyconPoller without importing the desktop SDL backend.
+struct SDL_hid_device;
+struct SDL_hid_device_info;
 
 namespace InputCommon::Joycon {
 constexpr u32 MaxErrorCount = 50;

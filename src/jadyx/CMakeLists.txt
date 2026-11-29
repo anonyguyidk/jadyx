@@ -276,7 +276,7 @@ endif()
 # core's NS query service); input_common the virtual_gamepad engine that uwp_input.cpp feeds;
 # dynarmic the JIT's committed code size for the diag's memory split.
 target_link_libraries(jadyx PRIVATE common core network video_core audio_core frontend_common hid_core
-                                        input_common SDL3::SDL3 dynarmic::dynarmic LibArchive::Read
+                                        input_common dynarmic::dynarmic LibArchive::Read
                                         OpenSSL::Crypto zstd::zstd)
 
 # WinRT (CoreApplication, IFrameworkView, ApplicationData) comes from the Store umbrella import lib.
@@ -348,18 +348,17 @@ if (MSVC)
     # on pixel shaders with large private arrays and the process died of a stack overflow. Only
     # address space is reserved; pages are committed as the stack grows.
     target_link_options(jadyx PRIVATE /STACK:8388608)
-    # CRT bridge for the two bundled prebuilt deps that are /MT and have NO from-source path on Windows:
-    # ffmpeg (Eden disables YUZU_USE_EXTERNAL_FFMPEG on WIN32) and SDL3. They inject /DEFAULTLIB:LIBCMT,
+    # CRT bridge for bundled prebuilt ffmpeg, which is /MT and has no from-source path on Windows
+    # (Eden disables YUZU_USE_EXTERNAL_FFMPEG on WIN32). It injects /DEFAULTLIB:LIBCMT,
     # which the /MD Store-CRT app can't satisfy; ignoring it forces their CRT symbols onto the app's
     # single /MD MSVCRT. OpenSSL + sirit are already proper from-source /MD (CMakeLists WindowsStore
-    # blocks), so this redirect now covers only ffmpeg/SDL3. PROPER FIX (DEVOPS hardening): a /MD ffmpeg
-    # for UWP (+ from-source /MD SDL3) so this line can be dropped.
+    # blocks). PROPER FIX (DEVOPS hardening): provide a /MD ffmpeg for UWP so this can be dropped.
     target_link_options(jadyx PRIVATE /NODEFAULTLIB:LIBCMT)
     # Delay-load the imports the Xbox AppContainer may not provide and that a HEADLESS boot never calls,
     # so a missing one can't fail ACTIVATION (a hard import of an absent DLL = app won't launch, before
-    # any code/log). Covers the WiFi extension API set (wifi_scanner.cpp) + SDL3's desktop device/IME/
-    # timer DLLs (device enumeration is restricted in the Xbox sandbox). The loader binds each only on
-    # first call, which the headless NRO boot never makes; delay-loading present DLLs is harmless.
+    # any code/log). Covers desktop device/IME/timer and support DLLs referenced by remaining bundled
+    # dependencies. The loader binds each only on first call, which the headless NRO boot never makes;
+    # delay-loading present DLLs is harmless.
     foreach(_dl
             ext-ms-win-networking-wlanapi-l1-1-0.dll
             setupapi.dll hid.dll winmm.dll imm32.dll

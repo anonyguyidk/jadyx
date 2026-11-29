@@ -141,7 +141,8 @@ if(ENABLE_CUBEB)
     endif()
 endif()
 
-if (NOT YUZU_USE_BUNDLED_SDL3)
+# Store input uses Windows.Gaming.Input and the native HID decoder, not SDL.
+if (NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore" AND NOT YUZU_USE_BUNDLED_SDL3)
     if (NOT WIN32)
         # Yuzu itself needs: Atomic Audio Events Joystick Haptic Sensor Threads Timers
         # Since 2.0.18 Atomic+Threads required for HIDAPI/libusb (see https://github.com/libsdl-org/SDL/issues/5095)
@@ -163,7 +164,7 @@ if (NOT YUZU_USE_BUNDLED_SDL3)
     endif()
 
     AddJsonPackage(sdl3)
-else()
+elseif (NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     message(STATUS "Using bundled SDL3")
     AddJsonPackage(sdl3-ci)
 
@@ -175,7 +176,7 @@ endif()
 
 # Normalize SDL3 link target across package variants.
 # Some SDL3 packages export only SDL3::SDL3-shared or SDL3::SDL3-static.
-if (NOT TARGET SDL3::SDL3)
+if (NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore" AND NOT TARGET SDL3::SDL3)
     if (TARGET SDL3::SDL3-shared)
         add_library(SDL3::SDL3 ALIAS SDL3::SDL3-shared)
     elseif (TARGET SDL3::SDL3-static)

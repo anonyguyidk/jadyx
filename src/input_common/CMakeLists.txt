@@ -53,7 +53,7 @@ if (ANDROID)
         drivers/android.h)
 
     target_link_libraries(input_common PRIVATE android)
-else()
+elseif (NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     target_sources(input_common PRIVATE
         drivers/joycon.cpp
         drivers/joycon.h
@@ -81,6 +81,13 @@ else()
 
     target_link_libraries(input_common PRIVATE SDL3::SDL3)
     target_compile_definitions(input_common PRIVATE HAVE_SDL3)
+else()
+    # The native UWP Pro Controller reader reuses the input-only decoder. Its HID transport is
+    # Windows.Devices.HumanInterfaceDevice, so neither SDL nor the SDL-backed protocol code is needed.
+    target_sources(input_common PRIVATE
+        helpers/joycon_protocol/joycon_types.h
+        helpers/joycon_protocol/poller.cpp
+        helpers/joycon_protocol/poller.h)
 endif()
 
 if (ENABLE_LIBUSB)
