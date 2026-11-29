@@ -1209,7 +1209,7 @@ add_library(core STATIC
     tools/renderdoc.cpp
     tools/renderdoc.h)
 
-if (ENABLE_WIFI_SCAN)
+if (ENABLE_WIFI_SCAN AND NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     target_sources(core PRIVATE internal_network/wifi_scanner.cpp)
     if (LINUX)
         target_link_libraries(core PRIVATE iw)

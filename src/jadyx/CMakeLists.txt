@@ -283,8 +283,8 @@ target_link_libraries(jadyx PRIVATE common core network video_core audio_core fr
 target_link_libraries(jadyx PRIVATE WindowsApp.lib)
 target_link_libraries(jadyx PRIVATE d3d11 d3d12 d2d1 dwrite dxgi dxguid windowscodecs)
 
-# Win32 networking used by core's network_interface (ConvertLengthToIpv4Mask etc.), plus crypt32 +
-# user32 which the from-source OpenSSL pulls (cert store + its fatal-error/service-detection code).
+# Adapter discovery and Winsock used by core's network_interface, plus crypt32 + user32 which the
+# from-source OpenSSL pulls (cert store + its fatal-error/service-detection code).
 target_link_libraries(jadyx PRIVATE iphlpapi ws2_32 crypt32 user32)
 
 # The HostMemory *FromApp path keys off this for the common headers it includes here too.

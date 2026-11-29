@@ -7,15 +7,23 @@
 #include "core/internal_network/network_interface.h"
 
 #ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
+#if !defined(JADYX_WINDOWS_STORE) && !defined(YUZU_UWP_APPCONTAINER) &&     \
+    !(defined(WINAPI_FAMILY) && WINAPI_FAMILY == WINAPI_FAMILY_APP)
 #include <wlanapi.h>
 #ifdef _MSC_VER
 #pragma comment(lib, "wlanapi.lib")
 #endif
+#define JADYX_DESKTOP_WLAN
+#endif
 #endif
 #include <common/settings.h>
 
+#include <algorithm>
+#include <cstring>
 #include <mutex>
 
 namespace Network {
@@ -64,7 +72,7 @@ void RefreshFromHost() {
     st.mask = TranslateIPv4(sel->subnet_mask);
     st.gw = TranslateIPv4(sel->gateway);
 
-#ifdef _WIN32
+#ifdef JADYX_DESKTOP_WLAN
 
     if (st.via_wifi) {
         HANDLE hClient{};
@@ -97,7 +105,8 @@ void RefreshFromHost() {
         st.bars = 3;
     }
 #else
-    /* non-Windows stub */
+    // UWP/AppContainer cannot use the desktop WLAN API; retain the selected host adapter's
+    // address and name, and use the same conservative signal estimate as other platforms.
     st.bars = st.via_wifi ? 2 : 3;
 #endif
 }

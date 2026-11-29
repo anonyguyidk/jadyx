@@ -77,10 +77,14 @@ std::vector<Network::NetworkInterface> GetAvailableNetworkInterfaces() {
         const in_addr ip =
             reinterpret_cast<sockaddr_in*>(a->FirstUnicastAddress->Address.lpSockaddr)->sin_addr;
 
-        ULONG mask_raw = 0;
-        if (ConvertLengthToIpv4Mask(a->FirstUnicastAddress->OnLinkPrefixLength, &mask_raw) !=
-            NO_ERROR)
+        const ULONG prefix_length = a->FirstUnicastAddress->OnLinkPrefixLength;
+        if (prefix_length > 32) {
             continue;
+        }
+        // ConvertLengthToIpv4Mask is desktop-only. Keep the result in network byte order,
+        // matching in_addr::S_addr and the Win32 helper on desktop builds.
+        const ULONG mask_raw =
+            htonl(prefix_length == 0 ? 0UL : 0xFFFFFFFFUL << (32UL - prefix_length));
 
         in_addr mask{.S_un{.S_addr{mask_raw}}};
 

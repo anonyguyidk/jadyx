@@ -139,7 +139,6 @@ void LoadOverrides(std::uint64_t program_id, const VideoCore::RendererBase& rend
             Settings::values.permafrost_prefetch_window = 16;
             Settings::values.accelerate_astc = Settings::AstcDecodeMode::Gpu;
             Settings::values.astc_recompression = Settings::AstcRecompression::Bc3;
-            Settings::values.astc_drop_top_level = true;
             Settings::values.gpu_unswizzle_enabled = true;
             Settings::values.gpu_unswizzle_texture_size = Settings::GpuUnswizzleSize::Large;
             Settings::values.gpu_unswizzle_stream_size = Settings::GpuUnswizzle::High;
