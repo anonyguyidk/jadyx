@@ -4,6 +4,13 @@
 // SPDX-FileCopyrightText: Copyright 2021 yuzu Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+// Force-define _M_X64 for MSVC x64 UWP/WindowsStore builds so winnt.h doesn't
+// raise C1189 "No Target Architecture". The /FI compile option approach did not
+// reliably reach cl.exe for common.vcxproj under the VS 2026 generator.
+#if defined(_MSC_VER) && !defined(_M_X64) && !defined(_M_AMD64)
+#define _M_X64
+#endif
+
 #ifdef _WIN32
 
 #include <cstdio>
